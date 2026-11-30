@@ -469,6 +469,23 @@ function GameBoard:BuildView(addon)
     elseif game.completedDoubleOrNothing then
         applyCompletedDoubleOrNothing(addon, view)
     end
+    local pending, prompt = addon:GetPendingPlayerAction()
+    if pending and #pending > 0 then
+        local pendingNames = {}
+        for _, name in ipairs(pending) do
+            pendingNames[name] = true
+        end
+        local localName = game.PlayerName
+        if localName and (localName == game.hostName or addon:getPlayerByName(localName)) then
+            local waiting = #pending == 1 and string.format(L["GameBoard_WaitingForPlayer"], pending[1]) or L["GameBoard_WaitingForOtherPlayers"]
+            view.status = pendingNames[localName] and prompt or waiting
+        end
+        for _, row in ipairs(view.rows) do
+            if pendingNames[row.name] then
+                row.badge = prompt
+            end
+        end
+    end
     local visibleRank = 0
     local lastRankedValue
     local lastRank
@@ -505,12 +522,12 @@ function Controller:AcquireRow(index)
 
     row.name = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     row.name:SetPoint("LEFT", row.rank, "RIGHT", 6, 0)
-    row.name:SetWidth(self.width - 142)
+    row.name:SetPoint("RIGHT", row, "RIGHT", -122, 0)
     row.name:SetJustifyH("LEFT")
 
     row.badge = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     row.badge:SetPoint("RIGHT", row, "RIGHT", -7, 0)
-    row.badge:SetWidth(92)
+    row.badge:SetWidth(110)
     row.badge:SetJustifyH("RIGHT")
 
     row.flash = row:CreateTexture(nil, "OVERLAY")

@@ -235,7 +235,9 @@ CGStartRoll:SetText(L["MainWindow_StartRolling"])
 CGStartRoll:SetNormalFontObject("GameFontNormal")
 CGStartRoll:SetScript("OnClick", function()
 self:CGRolls()
-CGStartRoll:SetText(L["MainWindow_WhosLeft"])
+if CrossGambling.game.host and CrossGambling.game.state == "ROLL" then
+    CGStartRoll:SetText(L["MainWindow_RemindPendingPlayers"])
+end
 end)
 
 CGEnter = CreateFrame("Button", nil, MainMenu, "UIPanelButtonTemplate")

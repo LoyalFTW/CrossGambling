@@ -40,19 +40,36 @@ function OverUnderMode:OnChatText(addon, game, playerName, text)
     addon:Announce(playerName .. L["OverUnderMode_Picks"] .. (pick == "over" and L["OverUnderMode_ChoiceOver"] or L["OverUnderMode_ChoiceUnder"]) .. "!")
 end
 
+function OverUnderMode:GetMissingPicks(game, picks)
+    local missingPicks = {}
+    for i = 1, #game.players do
+        local entrant = game.players[i]
+        if entrant.name ~= game.hostName and not picks[entrant.name] then
+            table.insert(missingPicks, entrant.name)
+        end
+    end
+    return missingPicks
+end
+
+function OverUnderMode:GetPendingPlayerAction(addon, game)
+    local ou = game.overunder
+    if not ou or ou.resolved then return end
+
+    local missingPicks = self:GetMissingPicks(game, ou.picks)
+    if #missingPicks > 0 then
+        return missingPicks, L["OverUnderMode_PickOverOrUnder"], L["OverUnderMode_TypeOverOrUnder"]
+    end
+
+    return { game.hostName }, string.format(L["Game_RollRange"], 1, ROLL_MAX), string.format(L["Game_TypeRollCommand"], "/roll " .. ROLL_MAX)
+end
+
 function OverUnderMode:OnRollReceived(addon, game, playerName, actualRoll, minRoll, maxRoll)
     local ou = game.overunder
     if not ou or ou.resolved then return end
     if minRoll ~= 1 or maxRoll ~= ROLL_MAX then return end
     if not game.hostName or playerName ~= game.hostName then return end
 
-    local missingPicks = {}
-    for i = 1, #game.players do
-        local entrant = game.players[i]
-        if entrant.name ~= game.hostName and not ou.picks[entrant.name] then
-            table.insert(missingPicks, entrant.name)
-        end
-    end
+    local missingPicks = self:GetMissingPicks(game, ou.picks)
     if #missingPicks > 0 then
         addon:Announce(table.concat(missingPicks, ", ") .. L["OverUnderMode_StillNeedsToPickOverOrUnder"])
         return

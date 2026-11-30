@@ -430,7 +430,9 @@ if isSlick then
 end
 CGStartRoll:SetScript("OnClick", function()
     self:CGRolls()
-    CGStartRoll:SetText(L["MainWindow_WhosLeft"])
+    if CrossGambling.game.host and CrossGambling.game.state == "ROLL" then
+        CGStartRoll:SetText(L[isSlick and "MainWindow_RemindPendingPlayersCompact" or "MainWindow_RemindPendingPlayers"])
+    end
 end)
 
 CGEnter = CreateFrame("Button", nil, MainMenu, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")

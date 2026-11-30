@@ -187,18 +187,41 @@ function CrossGambling:CGRolls()
         self:DispatchModeHook("OnStartRolls")
         self:QueueStateBroadcast()
 
-    elseif game.state == "ROLL" then
-        local turn = self:GetCurrentTurn()
-        if turn then
-            local _, maxRoll = self:GetRollRange()
-            self:Announce(format(L["Game_ItSYourTurnTypeRoll"], turn, maxRoll))
-            return
-        end
+    elseif game.state == "ROLL" or game.state == "DOUBLE_OR_NOTHING_ROLL" then
+        self:RemindPendingPlayers()
+    end
+end
 
-        local playersRoll = self:CheckRolls()
-        if #playersRoll > 0 then
-            self:Announce(table.concat(playersRoll, ", ") .. L["Game_StillNeedsToRoll"])
-        end
+function CrossGambling:GetPendingPlayerAction()
+    local game = self.game
+    if game.state ~= "ROLL" and game.state ~= "DOUBLE_OR_NOTHING_ROLL" then return end
+
+    if game.state == "ROLL" then
+        local handled, players, prompt, instruction = self:DispatchModeHook("GetPendingPlayerAction")
+        if handled then return players, prompt, instruction end
+    end
+
+    local turn = self:GetCurrentTurn()
+    local mode = self:GetCurrentMode()
+    local players
+    if turn or (mode and mode.hostRolls) then
+        players = { turn or game.hostName }
+    else
+        local round = game.elimination or game.hotpotato
+        players = self:CheckRolls(round and round.pending)
+    end
+
+    local minRoll, maxRoll = self:GetRollRange()
+    local command = minRoll == 1 and format("/roll %d", maxRoll) or format("/roll %d-%d", minRoll, maxRoll)
+    return players, format(L["Game_RollRange"], minRoll, maxRoll), format(L["Game_TypeRollCommand"], command)
+end
+
+function CrossGambling:RemindPendingPlayers()
+    if not self.game.host then return end
+
+    local players, _, instruction = self:GetPendingPlayerAction()
+    if players and #players > 0 then
+        self:Announce(format(L["Game_RemindPlayers"], table.concat(players, ", "), instruction))
     end
 end
 
