@@ -36,11 +36,7 @@ end
 function CrossGambling:ShowClassic(info)
 	self:BuildUI()
 	if not CrossGamblingUI then return end
-	if (CrossGamblingUI:IsVisible() ~= true) then
-		CrossGamblingUI:Show()
-	else
-		CrossGamblingUI:Hide()
-	end
+	CrossGamblingUI:Show()
 end
 
 function CrossGambling:HideClassic(info)
@@ -166,16 +162,17 @@ CGEditBox:SetPoint("TOPRIGHT", CGGameMode,   "BOTTOMRIGHT", 0, -2)
 CGEditBox:SetHeight(22)
 CGEditBox:SetAutoFocus(false)
 CGEditBox:SetTextInsets(10, 10, 5, 5)
-CGEditBox:SetMaxLetters(6)
+CGEditBox:SetMaxLetters(self:IsForeverClient() and 7 or 6)
 CGEditBox:SetJustifyH("CENTER")
-CGEditBox:SetText(self.db.global.wager or "")
+CGEditBox:SetText(tostring(self:GetConfiguredWagerAmount()))
 self.wagerInput = CGEditBox
+self:AttachWagerCurrency(CGEditBox, MainMenu, CGGameMode)
 CGEditBox:SetScript("OnEnterPressed", function(box)
     CrossGambling:SetWager(box:GetText())
     box:ClearFocus()
 end)
 CGEditBox:SetScript("OnTextChanged", function(box, userInput)
-    if userInput then
+    if userInput and not CrossGambling:IsForeverClient() then
         local value = tonumber(box:GetText())
         if value then CrossGambling.db.global.wager = CrossGambling:ValidateWager(value) or CrossGambling.db.global.wager end
     end

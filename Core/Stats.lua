@@ -38,6 +38,28 @@ end
 
 local FULL_STATS_BATCH_SIZE = 18
 local FULL_STATS_BATCH_DELAY = 2
+function CrossGambling:ScaleStatMoney(data, factor)
+    local function scaled(value)
+        return math.floor(value * factor + 0.5)
+    end
+    local function scaleAmounts(amounts)
+        for name, amount in pairs(amounts or {}) do
+            amounts[name] = scaled(amount)
+        end
+    end
+
+    scaleAmounts(data.stats)
+    scaleAmounts(data.deathrollStats)
+    scaleAmounts(data.sessionStats)
+    for _, amounts in pairs(data.modeStats or {}) do scaleAmounts(amounts) end
+    for _, alt in pairs(data.altStats or {}) do
+        alt.stats = scaled(alt.stats or 0)
+        alt.deathrollStats = scaled(alt.deathrollStats or 0)
+    end
+    data.housestats = scaled(data.housestats or 0)
+    for _, profile in pairs(data.statProfiles or {}) do self:ScaleStatMoney(profile, factor) end
+end
+
 local STATS_EXPORT_VERSION = "CrossGamblingStatsExport;6"
 local TRANSFER_BACKDROP = {
     bgFile = "Interface\\AddOns\\CrossGambling\\media\\CG.tga",
@@ -302,7 +324,7 @@ local function createStatsExport(addon, exportType)
     exportType = exportType or "all"
     local global = (addon.db and addon.db.global) or {}
     local lines = {
-        STATS_EXPORT_VERSION,
+        addon:IsForeverClient() and "CrossGamblingStatsExport;7" or STATS_EXPORT_VERSION,
     }
 
     local modeKey = exportType:match("^mode:(.+)$")
@@ -361,7 +383,7 @@ local function createStatsExport(addon, exportType)
     return table.concat(lines, "\n")
 end
 
-local function parseStatsExport(text)
+local function parseStatsExport(addon, text)
     local imported = {
         stats = {},
         deathrollStats = {},
@@ -394,8 +416,8 @@ local function parseStatsExport(text)
             local recordType = fields[1]
 
             if recordType == "CrossGamblingStatsExport" then
-                sawVersion = true
-                if fields[2] ~= "1" and fields[2] ~= "2" and fields[2] ~= "3" and fields[2] ~= "4" and fields[2] ~= "5" and fields[2] ~= "6" then
+                sawVersion = fields[2]
+                if fields[2] ~= "1" and fields[2] ~= "2" and fields[2] ~= "3" and fields[2] ~= "4" and fields[2] ~= "5" and fields[2] ~= "6" and fields[2] ~= "7" then
                     return nil, L["Stats_UnsupportedExportVersion"]
                 end
             elseif recordType == "DATASET" then
@@ -548,6 +570,11 @@ local function parseStatsExport(text)
         return nil, L["Stats_MissingCrossGamblingExportHeader"]
     end
 
+    if sawVersion == "7" then
+        if not addon:IsForeverClient() then return nil, L["Stats_UnsupportedExportVersion"] end
+    elseif addon:IsForeverClient() then
+        addon:ScaleStatMoney(imported, 10000)
+    end
     return imported, nil, counts
 end
 
@@ -731,7 +758,7 @@ end
 function CrossGambling:reportStats(full)
     local lines = {
         L["Stats_AllTimeStats"],
-        string.format(L["Stats_TheHouseHasTakenTotal"], (self.db.global.housestats or 0))
+        string.format(L["Stats_TheHouseHasTakenTotal"], (self:IsForeverClient() and self:FormatMoney(self.db.global.housestats) or self.db.global.housestats or 0))
     }
 
     local combinedStats = combineStatsByMain(self, self.db.global.stats)
@@ -756,7 +783,7 @@ function CrossGambling:reportStats(full)
     if full then
         for k, v in ipairs(sortedStats) do
             local sortsign = v.amount < 0 and L["Stats_Lost"] or L["Stats_Won"]
-            local statMessage = string.format(L["Stats_Total"], k, v.name, sortsign, math.abs(v.amount))
+            local statMessage = string.format(self:CurrencyText("Stats_Total"), k, v.name, sortsign, self:StatMoney(math.abs(v.amount)))
             table.insert(lines, statMessage)
         end
         sendChatLinesInBatches(self, lines)
@@ -767,7 +794,7 @@ function CrossGambling:reportStats(full)
     sendChatLine(self, lines[2])
     sendChatLine(self, L["Stats_Top3Winners"])
 		for i = 1, math.min(3, #winners) do
-			sendChatLine(self, string.format(L["Stats_WonTotal"], i, winners[i].name, math.abs(winners[i].amount)))
+			sendChatLine(self, string.format(self:CurrencyText("Stats_WonTotal"), i, winners[i].name, self:StatMoney(math.abs(winners[i].amount))))
 		end
 
 		table.sort(losers, function(a, b)
@@ -776,7 +803,7 @@ function CrossGambling:reportStats(full)
 
 		sendChatLine(self, L["Stats_Top3Losers"])
 		for i = 1, math.min(3, #losers) do
-			sendChatLine(self, string.format(L["Stats_LostTotal"], i, losers[i].name, math.abs(losers[i].amount)))
+			sendChatLine(self, string.format(self:CurrencyText("Stats_LostTotal"), i, losers[i].name, self:StatMoney(math.abs(losers[i].amount))))
 		end
 
 end
@@ -793,7 +820,7 @@ local datasetLabels = {
 }
 
 function CrossGambling:ImportStatsText(text)
-    local imported, errorMessage, counts = parseStatsExport(text)
+    local imported, errorMessage, counts = parseStatsExport(self, text)
     if not imported then
         self:Print(L["Stats_StatsImportFailed"] .. (errorMessage or L["Stats_InvalidExportText"]))
         return false
@@ -1167,7 +1194,7 @@ function CrossGambling:reportStatProfile(name)
     end
     local profile = self.db.global.statProfiles[existingName]
     sendChatLine(self, L["Stats_HistoryProfile"] .. existingName .. " --")
-    sendChatLine(self, string.format(L["Stats_TheHouseHasTakenTotal"], self:addCommas(profile.housestats or 0)))
+    sendChatLine(self, string.format(L["Stats_TheHouseHasTakenTotal"], self:IsForeverClient() and self:FormatMoney(profile.housestats) or self:addCommas(profile.housestats or 0)))
     local sorted = self:sortStats(combineStatsByMain(self, profile.stats))
     if #sorted == 0 then
         sendChatLine(self, L["Stats_NoStatsAvailableForThisProfile"])
@@ -1401,7 +1428,7 @@ end
 function CrossGambling:reportSortedStats(sortlist, title)
     for k, v in ipairs(sortlist) do
         local sortsign = v.amount < 0 and L["Stats_Lost"] or L["Stats_Won"]
-        sendChatLine(self, string.format(L["Stats_Total"], k, v.name, sortsign, math.abs(v.amount)))
+        sendChatLine(self, string.format(self:CurrencyText("Stats_Total"), k, v.name, sortsign, self:StatMoney(math.abs(v.amount))))
     end
 end
 
@@ -1459,9 +1486,9 @@ end
 function CrossGambling:updateStat(info, args)
     local player, amountStr = self:TrimInput(args):match("^(.-)%s+(%S+)$")
     player = self:ParsePlayerNameArguments(player, 1)
-    local amount = tonumber(amountStr)
+    local amount = self:ParseMoney(amountStr)
 
-    if player and amount then
+    if player and amount and (not self:IsForeverClient() or math.abs(amount) <= 20000000000000) then
         local storedPlayerName = getKnownPlayerName(self, player)
         local oldAmount = self.db.global.stats[storedPlayerName] or 0
         self:updatePlayerStat(storedPlayerName, amount)
@@ -1476,7 +1503,7 @@ function CrossGambling:updateStat(info, args)
             timestamp = time()
         })
 
-        self:Print(string.format(L["Stats_SuccessfullyUpdatedStatsForAdded"], storedPlayerName, oldAmount, newAmount, amount))
+        self:Print(string.format(self:CurrencyText("Stats_SuccessfullyUpdatedStatsForAdded"), storedPlayerName, self:StatMoney(oldAmount), self:StatMoney(newAmount), self:StatMoney(amount)))
     else
         self:Print(L["Stats_InvalidInputForUpdatingStats"])
     end

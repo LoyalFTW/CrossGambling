@@ -5,7 +5,7 @@ local CrossGambling = ns.CG
 
 local RaffleMode = {}
 RaffleMode.name        = "Raffle"
-RaffleMode.description = L["RaffleMode_JoinToBuyATicketAtThe"]
+RaffleMode.description = CrossGambling:CurrencyText("RaffleMode_JoinToBuyATicketAtThe")
 RaffleMode.minPlayers  = 2
 RaffleMode.hostRolls   = true
 

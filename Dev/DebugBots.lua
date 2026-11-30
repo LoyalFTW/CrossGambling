@@ -100,7 +100,8 @@ function CrossGambling:StartBotTest(info, args)
 
     self:BuildUI()
 
-    local wager = self.wagerInput and self:ValidateWager(self.wagerInput:GetText()) or self.db.global.wager
+    if self.wagerInput then self:SetWager(self.wagerInput:GetText()) end
+    local wager = self:GetConfiguredWager()
 
     if mode.minPlayers and botCount < mode.minPlayers then
         botCount = mode.minPlayers
@@ -122,6 +123,7 @@ function CrossGambling:StartBotTest(info, args)
     self.game.botTest  = true
     self.game.hostName = self.game.PlayerName
     self.game.wager    = wager
+    self.game.wagerCurrency = self:IsForeverClient() and self:GetWagerCurrency() or nil
     self.game.houseCut = self.db.global.houseCut
     self.game.state    = "REGISTER"
     self:ResetPlayers()

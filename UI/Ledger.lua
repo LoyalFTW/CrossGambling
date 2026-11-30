@@ -161,9 +161,6 @@ local function button(parent, text, width, x, y, callback)
     return control
 end
 
-local function gold(addon, value)
-    return addon:addCommas(value) .. L["Common_GoldSuffix"]
-end
 
 local function confirm(text, callback)
     if not StaticPopupDialogs.CG_LEDGER_CONFIRM then
@@ -327,10 +324,10 @@ function CrossGambling:ShowPaymentLedger(playerName, debtId)
         if not entry then return end
         GameTooltip:SetOwner(control, "ANCHOR_RIGHT")
         GameTooltip:SetText(L["Ledger_Debt"] .. entry.id .. " - " .. addon:GetLedgerStatusDisplayName(addon:GetLedgerStatus(entry)))
-        GameTooltip:AddLine(entry.loser .. L["Common_Owes"] .. gold(addon, entry.amount) .. L["Ledger_Total"], 1, 1, 1, true)
-        GameTooltip:AddLine(L["Ledger_Winner"] .. entry.winner .. " - " .. gold(addon, entry.winnerAmount), 1, 1, 1, true)
+        GameTooltip:AddLine(entry.loser .. L["Common_Owes"] .. addon:FormatMoney(entry.amount) .. L["Ledger_Total"], 1, 1, 1, true)
+        GameTooltip:AddLine(L["Ledger_Winner"] .. entry.winner .. " - " .. addon:FormatMoney(entry.winnerAmount), 1, 1, 1, true)
         if entry.guildAmount > 0 then
-            GameTooltip:AddLine(L["Ledger_Guild3"] .. entry.guild .. " - " .. gold(addon, entry.guildAmount), 1, 1, 1, true)
+            GameTooltip:AddLine(L["Ledger_Guild3"] .. entry.guild .. " - " .. addon:FormatMoney(entry.guildAmount), 1, 1, 1, true)
         end
         GameTooltip:AddLine((addon:GetModeDisplayName(entry.mode) or "") .. " - " .. (entry.profile or ""), 1, 0.82, 0, true)
         GameTooltip:AddLine(addon:FormatAuditTimestamp(entry.timestamp), 0.7, 0.7, 0.7)
@@ -363,12 +360,12 @@ function CrossGambling:ShowPaymentLedger(playerName, debtId)
     frame.remaining = label(balancePanel, "", 170, -6, 144)
     frame.remaining:SetHeight(28)
     frame.remaining:SetJustifyV("TOP")
-    label(frame, L["Ledger_PaymentAmountGold"], 336, -240, 324)
+    label(frame, addon:CurrencyText("Ledger_PaymentAmountGold"), 336, -240, 324)
     local amount = CreateFrame("EditBox", nil, frame, "InputBoxTemplate,BackdropTemplate")
     amount:SetSize(112, 24)
     amount:SetPoint("TOPLEFT", 341, -258)
     amount:SetAutoFocus(false)
-    amount:SetMaxLetters(10)
+    amount:SetMaxLetters(addon:IsForeverClient() and 28 or 10)
     amount:SetScript("OnEscapePressed", function(control) control:ClearFocus() end)
     frame.amount = amount
     table.insert(ledgerInputs, amount)
@@ -384,7 +381,7 @@ function CrossGambling:ShowPaymentLedger(playerName, debtId)
         local id, recipient = entry.id, frame.recipient
         local remaining = addon:GetLedgerBalance(entry, recipient)
         local name = recipient == "winner" and entry.winner or entry.guild
-        confirm(L["Ledger_Record"] .. gold(addon, remaining) .. L["Ledger_PaidBy"] .. entry.loser .. L["Ledger_To"] .. name .. "?", function()
+        confirm(L["Ledger_Record"] .. addon:FormatMoney(remaining) .. L["Ledger_PaidBy"] .. entry.loser .. L["Ledger_To"] .. name .. "?", function()
             local current = addon:GetLedgerEntry(id)
             if not current or addon:GetLedgerBalance(current, recipient) ~= remaining then
                 frame.feedback:SetText(L["Ledger_BalanceChangedReviewTheDebtAndTry"])
@@ -402,7 +399,7 @@ function CrossGambling:ShowPaymentLedger(playerName, debtId)
         if not payment then return end
         local id = entry.id
         local name = payment.recipient == "winner" and entry.winner or entry.guild
-        confirm(L["Ledger_UndoTheLast"] .. gold(addon, payment.amount) .. L["Ledger_PaymentTo"] .. name .. "?", function()
+        confirm(L["Ledger_UndoTheLast"] .. addon:FormatMoney(payment.amount) .. L["Ledger_PaymentTo"] .. name .. "?", function()
             local _, message = addon:UndoLedgerPayment(id, index)
             frame.feedback:SetText(message)
         end)
@@ -486,7 +483,7 @@ function CrossGambling:ShowPaymentLedger(playerName, debtId)
             local reference = (selected and L["Ledger_SelectedDebt2"] or L["Ledger_Debt2"]) .. payment.ledgerId .. "|r"
             local color = payment.reversedAt and "|cffaaaaaa" or "|cff66dd99"
             local text = reference .. "  " .. color .. addon:FormatAuditTimestamp(payment.timestamp, true)
-                .. "\n" .. ledgerName(payment.payer) .. color .. " -> " .. ledgerName(payment.recipient) .. color .. ": " .. gold(addon, payment.amount)
+                .. "\n" .. ledgerName(payment.payer) .. color .. " -> " .. ledgerName(payment.recipient) .. color .. ": " .. addon:FormatMoney(payment.amount)
             if payment.reversedAt then
                 text = text .. L["Ledger_Undone"] .. addon:FormatAuditTimestamp(payment.reversedAt, true)
             end
@@ -523,13 +520,13 @@ function CrossGambling:ShowPaymentLedger(playerName, debtId)
         local winnerRemaining, winnerPaid = addon:GetLedgerBalance(entry, "winner")
         local guildRemaining, guildPaid = addon:GetLedgerBalance(entry, "guild")
         self.debtTitle:SetText(string.format(L["Ledger_Debt3"], entry.id, addon:GetLedgerStatusDisplayName(addon:GetLedgerStatus(entry))))
-        self.detail:SetText(string.format(L["Ledger_DebtDetails"], ledgerName(entry.loser), gold(addon, entry.amount), ledgerName(entry.winner)))
+        self.detail:SetText(string.format(L["Ledger_DebtDetails"], ledgerName(entry.loser), addon:FormatMoney(entry.amount), ledgerName(entry.winner)))
         self.detailMeta:SetText((addon:GetModeDisplayName(entry.mode) or "") .. "  -  " .. (entry.profile or "") .. "\n" .. addon:FormatAuditTimestamp(entry.timestamp))
         if entry.winnerAmount == 0 then self.recipient = "guild" end
         if entry.guildAmount == 0 then self.recipient = "winner" end
         local isWinner = self.recipient == "winner"
-        self.winnerButton:SetText((isWinner and "|cffffd100" or "") .. L["Ledger_Winner"] .. gold(addon, winnerRemaining) .. "|r")
-        self.guildButton:SetText((not isWinner and "|cffffd100" or "") .. L["Ledger_Guild3"] .. gold(addon, guildRemaining) .. "|r")
+        self.winnerButton:SetText((isWinner and "|cffffd100" or "") .. L["Ledger_Winner"] .. addon:FormatMoney(winnerRemaining) .. "|r")
+        self.guildButton:SetText((not isWinner and "|cffffd100" or "") .. L["Ledger_Guild3"] .. addon:FormatMoney(guildRemaining) .. "|r")
         self.winnerButton:SetEnabled(entry.winnerAmount > 0)
         self.guildButton:SetEnabled(entry.guildAmount > 0)
         self.winnerButton:SetShown(entry.winnerAmount > 0)
@@ -541,8 +538,8 @@ function CrossGambling:ShowPaymentLedger(playerName, debtId)
         local remaining = isWinner and winnerRemaining or guildRemaining
         local paid = isWinner and winnerPaid or guildPaid
         self.recipientName:SetText(L["Ledger_Paying"] .. ledgerName(isWinner and entry.winner or entry.guild))
-        self.balance:SetText(L["Ledger_RecordedPaid"] .. gold(addon, paid))
-        self.remaining:SetText(L["Ledger_Remaining"] .. gold(addon, remaining) .. "|r")
+        self.balance:SetText(L["Ledger_RecordedPaid"] .. addon:FormatMoney(paid))
+        self.remaining:SetText(L["Ledger_Remaining"] .. addon:FormatMoney(remaining) .. "|r")
         self.recordButton:SetEnabled(remaining > 0)
         self.markButton:SetEnabled(remaining > 0)
         if remaining > 0 then self.amount:Enable() else self.amount:Disable() end
@@ -551,7 +548,7 @@ function CrossGambling:ShowPaymentLedger(playerName, debtId)
 
     function frame:Refresh()
         local entries, summary = addon:GetFilteredLedgerEntries(search:GetText(), self.filter, self.playerFilter)
-        self.summary:SetText(string.format(L["Ledger_OutstandingDebtsWinnerGuild"], gold(addon, summary.outstanding), summary.count, gold(addon, summary.winner), gold(addon, summary.guild)))
+        self.summary:SetText(string.format(L["Ledger_OutstandingDebtsWinnerGuild"], addon:FormatMoney(summary.outstanding), summary.count, addon:FormatMoney(summary.winner), addon:FormatMoney(summary.guild)))
         for _, control in pairs(self.filterButtons) do control:Enable() end
         local selectedVisible = false
         for i, entry in ipairs(entries) do
@@ -588,7 +585,7 @@ function CrossGambling:ShowPaymentLedger(playerName, debtId)
             local status = addon:GetLedgerStatus(entry)
             local color = status == "Paid" and "|cff66dd99" or (status == "Partial" and "|cffffcc66" or "|cffff8888")
             row.text:SetText(string.format(L["Ledger_ToGuild"], entry.id, ledgerName(entry.loser), color, addon:GetLedgerStatusDisplayName(status), ledgerName(entry.winner),
-                gold(addon, winnerRemaining), gold(addon, guildRemaining), addon:GetModeDisplayName(entry.mode) or "", entry.profile or "", addon:FormatAuditTimestamp(entry.timestamp, true)))
+                addon:FormatMoney(winnerRemaining), addon:FormatMoney(guildRemaining), addon:GetModeDisplayName(entry.mode) or "", entry.profile or "", addon:FormatAuditTimestamp(entry.timestamp, true)))
             local color = CGTheme and CGTheme._sideColor or { r = 0.2, g = 0.2, b = 0.2 }
             styleDebtRow(row, entry.id == self.selectedId, color, i)
             row:Show()

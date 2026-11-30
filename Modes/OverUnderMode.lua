@@ -100,11 +100,11 @@ function OverUnderMode:OnRollReceived(addon, game, playerName, actualRoll, minRo
             if won then
                 ou.outcomes[player.name] = true
                 addon:SettleDebt(bank, player.name, wager, OverUnderMode.name)
-                table.insert(lines, string.format(L["OverUnderMode_WinsGFromTheHouse"], player.name, (pick == "over" and L["OverUnderMode_ChoiceOver"] or L["OverUnderMode_ChoiceUnder"]), addon:addCommas(wager)))
+                table.insert(lines, string.format(addon:CurrencyText("OverUnderMode_WinsGFromTheHouse"), player.name, (pick == "over" and L["OverUnderMode_ChoiceOver"] or L["OverUnderMode_ChoiceUnder"]), addon:MoneyText(wager)))
             else
                 ou.outcomes[player.name] = false
                 addon:SettleDebt(player.name, bank, wager, OverUnderMode.name)
-                table.insert(lines, string.format(L["OverUnderMode_PaysGToTheHouse"], player.name, (pick == "over" and L["OverUnderMode_ChoiceOver"] or L["OverUnderMode_ChoiceUnder"]), addon:addCommas(wager)))
+                table.insert(lines, string.format(addon:CurrencyText("OverUnderMode_PaysGToTheHouse"), player.name, (pick == "over" and L["OverUnderMode_ChoiceOver"] or L["OverUnderMode_ChoiceUnder"]), addon:MoneyText(wager)))
             end
         end
     end

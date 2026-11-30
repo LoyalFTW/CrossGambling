@@ -38,7 +38,7 @@ local function signedGold(addon, amount)
     amount = tonumber(amount) or 0
     local color = amount > 0 and "|cff45d66b" or amount < 0 and "|cffff6262" or "|cffb7b7b7"
     local sign = amount > 0 and "+" or amount < 0 and "-" or ""
-    return color .. sign .. addon:addCommas(math.abs(amount)) .. L["PlayerCard_G"]
+    return color .. sign .. (addon:IsForeverClient() and addon:FormatMoney(math.abs(amount)) or addon:addCommas(math.abs(amount)) .. L["PlayerCard_G"])
 end
 
 local function streakText(streak)
@@ -196,7 +196,7 @@ function PlayerCard:Ensure(addon)
 
     frame.modeHint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     frame.modeHint:SetPoint("LEFT", frame.modeTitle, "RIGHT", 8, 0)
-    frame.modeHint:SetText(L["PlayerCard_LifetimeGoldTrackedRecord"])
+    frame.modeHint:SetText(addon:CurrencyText("PlayerCard_LifetimeGoldTrackedRecord"))
     styleFont(frame.modeHint, true)
 
     frame.scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
@@ -294,7 +294,7 @@ function PlayerCard:Refresh()
     if data.lastPlayed then
         self.frame.footer:SetText(L["PlayerCard_LastTracked"] .. date("%Y-%m-%d %H:%M", data.lastPlayed) .. L["PlayerCard_BestW"] .. data.bestWinStreak .. L["PlayerCard_L2"] .. data.bestLossStreak)
     else
-        self.frame.footer:SetText(L["PlayerCard_GameRecordsAndStreaksBeginTrackingWith"])
+        self.frame.footer:SetText(self.addon:CurrencyText("PlayerCard_GameRecordsAndStreaksBeginTrackingWith"))
     end
 end
 

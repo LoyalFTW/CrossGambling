@@ -436,7 +436,7 @@ local function applyCompletedDoubleOrNothing(addon, view)
     local duel = addon.game and addon.game.completedDoubleOrNothing
     if not duel then return end
     local finalAmount = tonumber(duel.finalAmount) or 0
-    view.completedStatus = finalAmount == 0 and L["GameBoard_DoubleOrNothingDebtCleared"] or L["GameBoard_DoubleOrNothingFinalDebt"] .. addon:addCommas(finalAmount) .. L["Common_GoldSuffix"]
+    view.completedStatus = finalAmount == 0 and L["GameBoard_DoubleOrNothingDebtCleared"] or L["GameBoard_DoubleOrNothingFinalDebt"] .. addon:FormatMoney(finalAmount)
     for _, row in ipairs(view.rows) do
         if row.name == duel.winner then
             row.group = 1
@@ -458,6 +458,9 @@ end
 function GameBoard:BuildView(addon)
     local view = baseView(addon)
     local game = addon.game or {}
+    if addon:IsForeverClient() and game.wager then
+        view.title = view.title .. "  |  " .. addon:FormatWager(game.wager, game.wagerCurrency)
+    end
     local adapter = self.adapters[game.mode]
     if adapter then
         adapter(addon, view)
@@ -625,9 +628,9 @@ function Controller:Refresh()
         row:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, -offset)
         local recipient = payout.winnerAmount > 0 and payout.winner or L["GameBoard_TheGuild"]
         row.names:SetText(payout.loser .. L["Common_Owes"] .. recipient)
-        local amounts = L["GameBoard_Winner"] .. self.addon:addCommas(payout.winnerAmount) .. L["Common_GoldSuffix"]
+        local amounts = L["GameBoard_Winner"] .. self.addon:FormatMoney(payout.winnerAmount)
         if payout.guildAmount > 0 then
-            amounts = amounts .. L["GameBoard_Guild"] .. self.addon:addCommas(payout.guildAmount) .. L["Common_GoldSuffix"]
+            amounts = amounts .. L["GameBoard_Guild"] .. self.addon:FormatMoney(payout.guildAmount)
         end
         row.amounts:SetText(amounts)
         row.ledgerId = payout.ledgerId
@@ -751,7 +754,7 @@ function GameBoard:CaptureCompleted(addon)
     view.title = view.title .. L["GameBoard_Final"]
     view.completed = true
     view.payouts = addon.game.result
-    view.status = view.completedStatus or (view.payouts and #view.payouts == 0 and L["GameBoard_NoGoldOwed"]) or L["GameBoard_RoundComplete"]
+    view.status = view.completedStatus or (view.payouts and #view.payouts == 0 and addon:CurrencyText("GameBoard_NoGoldOwed")) or L["GameBoard_RoundComplete"]
     self.completedView = view
 end
 
@@ -762,6 +765,7 @@ end
 CrossGamblingGameBoard = GameBoard
 
 function CrossGambling:QueueGameBoardRefresh()
+    self:RefreshWagerControls()
     GameBoard:QueueRefresh()
 end
 

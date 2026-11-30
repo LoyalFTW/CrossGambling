@@ -2,9 +2,9 @@ local _, ns = ...
 local L = ns.L
 local CrossGambling = ns.CG
 
-local function goldAmount(value)
+local function wholeAmount(value, limit)
     local amount = tonumber(value)
-    if not amount or amount ~= amount or amount == math.huge or amount == -math.huge or amount < 0 or amount ~= math.floor(amount) or amount > 2000000000 then
+    if not amount or amount ~= amount or amount == math.huge or amount == -math.huge or amount < 0 or amount ~= math.floor(amount) or amount > limit then
         return nil
     end
     return amount
@@ -54,7 +54,8 @@ end
 
 function CrossGambling:RecordLedgerDebt(loser, winner, amount, winnerAmount, mode)
     local game = self.game
-    amount, winnerAmount = goldAmount(amount), goldAmount(winnerAmount)
+    local limit = self:IsForeverClient() and 20000000000000 or 2000000000
+    amount, winnerAmount = wholeAmount(amount, limit), wholeAmount(winnerAmount, limit)
     if not game or not game.host or game.botTest or not amount or not winnerAmount or amount == 0 or winnerAmount > amount then
         return nil
     end
@@ -83,16 +84,17 @@ end
 
 function CrossGambling:RecordLedgerPayment(id, recipient, value)
     local entry = self:GetLedgerEntry(id)
-    local amount = goldAmount(value)
+    local limit = self:IsForeverClient() and 20000000000000 or 2000000000
+    local amount = wholeAmount(self:ParseMoney(value, true), limit)
     if not entry or (recipient ~= "winner" and recipient ~= "guild") then
         return false, L["Ledger_SelectADebtAndARecipientFirst"]
     end
     if not amount or amount == 0 then
-        return false, L["Ledger_EnterAPositiveWholeGoldAmount"]
+        return false, self:CurrencyText("Ledger_EnterAPositiveWholeGoldAmount")
     end
     local remaining = self:GetLedgerBalance(entry, recipient)
     if amount > remaining then
-        return false, L["Ledger_PaymentExceedsTheRemaining"] .. self:addCommas(remaining) .. L["Ledger_GBalance"]
+        return false, L["Ledger_PaymentExceedsTheRemaining"] .. self:MoneyText(remaining) .. self:CurrencyText("Ledger_GBalance")
     end
     entry.payments[#entry.payments + 1] = {
         recipient = recipient,
@@ -104,7 +106,7 @@ function CrossGambling:RecordLedgerPayment(id, recipient, value)
         recipient = recipient == "winner" and entry.winner or entry.guild,
         amount = amount, profile = entry.profile })
     self:RefreshPaymentLedger()
-    return true, L["Ledger_Recorded"] .. self:addCommas(amount) .. L["Ledger_GPaid"]
+    return true, L["Ledger_Recorded"] .. self:MoneyText(amount) .. self:CurrencyText("Ledger_GPaid")
 end
 
 function CrossGambling:GetLastLedgerPayment(entry)
@@ -219,16 +221,16 @@ function CrossGambling:BuildPlayerDebtReport(playerName)
                 total = total + winnerRemaining + guildRemaining
                 local reference = string.format(L["Ledger_Reference"], entry.id, self:GetModeDisplayName(entry.mode) or L["Common_Game"])
                 if winnerRemaining > 0 then
-                    lines[#lines + 1] = string.format(L["Ledger_ReportWinner"], reference, entry.loser, entry.winner, self:addCommas(winnerRemaining))
+                    lines[#lines + 1] = string.format(self:CurrencyText("Ledger_ReportWinner"), reference, entry.loser, entry.winner, self:MoneyText(winnerRemaining))
                 end
                 if guildRemaining > 0 then
-                    lines[#lines + 1] = string.format(L["Ledger_ReportGuild"], reference, entry.loser, entry.guild, self:addCommas(guildRemaining))
+                    lines[#lines + 1] = string.format(self:CurrencyText("Ledger_ReportGuild"), reference, entry.loser, entry.guild, self:MoneyText(guildRemaining))
                 end
             end
         end
     end
     table.insert(lines, 1, count == 0 and ("CrossGambling: " .. displayName .. L["Ledger_HasNoUnpaidDebts"])
-        or string.format(count == 1 and L["Ledger_ReportOne"] or L["Ledger_ReportMany"], displayName, self:addCommas(total), count))
+        or string.format(count == 1 and self:CurrencyText("Ledger_ReportOne") or self:CurrencyText("Ledger_ReportMany"), displayName, self:MoneyText(total), count))
     return lines, total, count
 end
 
@@ -291,13 +293,13 @@ function CrossGambling:StopLedgerDebtReport()
 end
 
 function CrossGambling:ExportPaymentLedger(search, filter, playerName)
-    local lines = { L["Ledger_IDDateProfileModeHostRealmPayer"] }
+    local lines = { self:CurrencyText("Ledger_IDDateProfileModeHostRealmPayer") }
     for _, entry in ipairs(self:GetFilteredLedgerEntries(search, filter, playerName)) do
         local _, winnerPaid = self:GetLedgerBalance(entry, "winner")
         local _, guildPaid = self:GetLedgerBalance(entry, "guild")
         local fields = { entry.id, self:FormatAuditTimestamp(entry.timestamp), entry.profile or "", self:GetModeDisplayName(entry.mode) or "",
-            entry.host or "", entry.realm or "", entry.loser, entry.winner, entry.guild, entry.amount,
-            entry.winnerAmount, winnerPaid, entry.guildAmount, guildPaid, self:GetLedgerStatusDisplayName(self:GetLedgerStatus(entry)) }
+            entry.host or "", entry.realm or "", entry.loser, entry.winner, entry.guild, self:StatMoney(entry.amount),
+            self:StatMoney(entry.winnerAmount), self:StatMoney(winnerPaid), self:StatMoney(entry.guildAmount), self:StatMoney(guildPaid), self:GetLedgerStatusDisplayName(self:GetLedgerStatus(entry)) }
         for i, value in ipairs(fields) do fields[i] = tostring(value):gsub("[\t\r\n]", " ") end
         lines[#lines + 1] = table.concat(fields, "\t")
     end

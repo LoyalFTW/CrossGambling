@@ -20,6 +20,7 @@ function CrossGambling:ResetGameState(preserveSession)
     game.rosterRevision = 0
     game.liveRevision = 0
     game.wager = nil
+    game.wagerCurrency = nil
     game.houseCut = nil
     game.result = nil
     game.doubleOrNothingEnabled = false
@@ -62,7 +63,8 @@ function CrossGambling:HostNewGame()
     game.protocolVersion = self:GetCommProtocolVersion()
     game.host = true
     game.hostName = game.PlayerName
-    game.wager = global.wager
+    game.wager = self:GetConfiguredWager()
+    game.wagerCurrency = self:IsForeverClient() and self:GetWagerCurrency() or nil
     game.houseCut = global.houseCut
     game.doubleOrNothingEnabled = global.doubleOrNothingEnabled == true
     game.rosterRevision = 0
@@ -77,8 +79,9 @@ function CrossGambling:HostNewGame()
     game.state = "REGISTER"
     self:RegisterChatEvents()
     self:GameStart()
+    self:RefreshWagerControls()
 
-    local summary = string.format(L["Game_ModeAndWager"], self:GetModeDisplayName(game.mode), self:addCommas(game.wager))
+    local summary = string.format(self:CurrencyText("Game_ModeAndWager"), self:GetModeDisplayName(game.mode), self:FormatWager(game.wager, game.wagerCurrency))
     if game.house then
         summary = summary .. string.format(L["Game_HouseCut"], game.houseCut)
     end
@@ -86,7 +89,7 @@ function CrossGambling:HostNewGame()
 
     self:SendMsg("R_NewGame")
     self:SendMsg("New_Game")
-    self:SendMsg("SET_WAGER", game.wager)
+    self:SendMsg("SET_WAGER", game.wagerCurrency and (game.wager .. "|" .. game.wagerCurrency) or game.wager)
     self:SendMsg("GAME_MODE", game.mode)
     self:SendMsg("Chat_Method", game.chatMethod)
     self:SendMsg("SET_HOUSE", game.houseCut)
@@ -235,7 +238,7 @@ function CrossGambling:GetRollRange()
     if handled and minRoll and maxRoll then
         return minRoll, maxRoll
     end
-    return 1, self:GetWager()
+    return 1, self:GetWagerRollCeiling()
 end
 
 function CrossGambling:rollMe()
@@ -276,7 +279,7 @@ function CrossGambling:SettleDoubleOrNothing(amount, resultLine)
         end
         local debtLine = self:SettleDebt(doubleOrNothing.loser, doubleOrNothing.winner, amount, doubleOrNothing.mode, winnerAmount)
         if houseAmount > 0 then
-            debtLine = debtLine .. L["Game_Plus"] .. self:addCommas(houseAmount) .. L["Game_GToTheGuild"]
+            debtLine = debtLine .. L["Game_Plus"] .. self:MoneyText(houseAmount) .. self:CurrencyText("Game_GToTheGuild")
         end
         if doubleOrNothing.started then
             self:AddAuditEntry({
@@ -441,7 +444,7 @@ function CrossGambling:BeginDoubleOrNothing(loserName, winnerName, amount, modeN
     self:SendMsg("DOUBLE_OR_NOTHING_OFFER", table.concat({ loserName, winnerName, tostring(amount) }, "|"))
     self:QueueGameBoardRefresh()
     self:QueueStateBroadcast()
-    self:Announce(string.format(L["Game_OwesGAndType1Within30"], loserName, winnerName, self:addCommas(amount), loserName, winnerName))
+    self:Announce(string.format(self:CurrencyText("Game_OwesGAndType1Within30"), loserName, winnerName, self:MoneyText(amount), loserName, winnerName))
 
     C_Timer.After(30, function()
         if self.game and self.game.doubleOrNothing == doubleOrNothing and self.game.state == "DOUBLE_OR_NOTHING_OFFER" then
@@ -481,7 +484,7 @@ function CrossGambling:SettleDebt(loserName, winnerName, amount, modeName, winne
         mode = modeName,
     })
 
-    return string.format(L["Game_OwesG"], loserName, winnerName, self:addCommas(winnerAmount))
+    return string.format(self:CurrencyText("Game_OwesG"), loserName, winnerName, self:MoneyText(winnerAmount))
 end
 
 function CrossGambling:ApplyHouseCut(amount)
@@ -489,7 +492,7 @@ function CrossGambling:ApplyHouseCut(amount)
         return amount, 0
     end
 
-    local houseAmount = math.floor(amount * (self:GetHouseCut() / 100))
+    local houseAmount = math.floor(amount * self:GetHouseCut() / 100)
     if houseAmount > 0 and not self:IsBotTest() then
         self:updatePlayerStat("guild", houseAmount)
         self.db.global.housestats = (self.db.global.housestats or 0) + houseAmount
@@ -529,6 +532,7 @@ function CrossGambling:CloseGame()
     end
 
     self:ResetGameState()
+    self:RefreshWagerControls()
 
     if CGCall["GAME_OVER"] then
         CGCall["GAME_OVER"]()

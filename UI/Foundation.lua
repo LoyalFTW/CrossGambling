@@ -7,18 +7,89 @@ local uiThemes = {
     "Slick"
 }
 
+function CrossGambling:AttachWagerCurrency(input, parent, rightAnchor, styleButton)
+    if not self:IsForeverClient() then return end
+
+    local choices = {
+        { value = "g", text = L["Currency_Gold"] },
+        { value = "s", text = L["Currency_Silver"] },
+        { value = "c", text = L["Currency_Copper"] },
+    }
+    local currencyButton = CreateFrame("Button", nil, parent, styleButton and "BackdropTemplate" or "UIPanelButtonTemplate")
+    currencyButton:SetSize(80, 18)
+    currencyButton:SetPoint("TOPRIGHT", rightAnchor, "BOTTOMRIGHT", 0, -4)
+    currencyButton:SetNormalFontObject("GameFontNormalSmall")
+    currencyButton:SetDisabledFontObject("GameFontDisableSmall")
+    if styleButton then styleButton(currencyButton) end
+    input:SetPoint("TOPRIGHT", currencyButton, "TOPLEFT", -4, 2)
+
+    local menu = self.wagerCurrencyMenu
+    if not menu then
+        menu = CreateFrame("Frame", "CGWagerCurrencyMenu", UIParent, "UIDropDownMenuTemplate")
+        self.wagerCurrencyMenu = menu
+    end
+    currencyButton:SetScript("OnClick", function()
+        ToggleDropDownMenu(1, nil, menu, currencyButton, 0, 0)
+    end)
+
+    local function refresh()
+        for _, choice in ipairs(choices) do
+            if choice.value == self:GetWagerCurrency() then
+                currencyButton:SetText(choice.text .. "  v")
+                return
+            end
+        end
+    end
+
+    UIDropDownMenu_Initialize(menu, function(_, level)
+        for _, choice in ipairs(choices) do
+            local value = choice.value
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = choice.text
+            info.checked = self:GetWagerCurrency() == value
+            info.func = function()
+                if self.game.state ~= "START" then return end
+                self.db.global.wagerCurrency = value
+                self:SetWager(input:GetText())
+                refresh()
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end, "MENU")
+    refresh()
+    self.wagerCurrencyButton = currencyButton
+    self.wagerControlsEditable = nil
+    self:RefreshWagerControls()
+end
+
+function CrossGambling:RefreshWagerControls()
+    if not self.wagerCurrencyButton then return end
+    local editable = self.game.state == "START"
+    if self.wagerControlsEditable == editable then return end
+    self.wagerControlsEditable = editable
+    if editable then
+        self.wagerInput:Enable()
+        self.wagerCurrencyButton:Enable()
+    else
+        self.wagerInput:ClearFocus()
+        self.wagerInput:Disable()
+        self.wagerCurrencyButton:Disable()
+    end
+end
+
 function CrossGambling:BuildUI()
     if self.uiBuilt then return end
     if self.db.global.themechoice == 1 then
         self:ShowThemePicker()
         return
     end
-    self.uiBuilt = true
-    if self.db.global.theme == uiThemes[2] then
-        self:DrawMainEvents()
-    elseif self.db.global.theme == uiThemes[1] then
+    if self.db.global.theme == uiThemes[1] then
         self:DrawMainEvents2()
+    else
+        self.db.global.theme = uiThemes[2]
+        self:DrawMainEvents()
     end
+    self.uiBuilt = true
 end
 
 function CrossGambling:ShowThemePicker()

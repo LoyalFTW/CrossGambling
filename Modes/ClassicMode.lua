@@ -27,7 +27,7 @@ function CrossGambling:NewHighLowMode(name, description, options)
     Mode.description = description
 
     local function RollCeiling(addon)
-        return options.fixedMax or addon:GetWager()
+        return options.fixedMax or addon:GetWagerRollCeiling()
     end
 
     local function StartTieBreaker(addon, game, tieType, names)
@@ -58,7 +58,7 @@ function CrossGambling:NewHighLowMode(name, description, options)
 
         local line = addon:SettleDebt(hl.losers[1], hl.winners[1], grossAmount, Mode.name, amount)
         if houseAmount > 0 then
-            line = line .. L["Game_Plus"] .. addon:addCommas(houseAmount) .. L["Game_GToTheGuild"]
+            line = line .. L["Game_Plus"] .. addon:MoneyText(houseAmount) .. addon:CurrencyText("Game_GToTheGuild")
         end
         addon:FinishGame({ line })
     end

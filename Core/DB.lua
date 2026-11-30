@@ -118,6 +118,31 @@ function CrossGambling:InitDB()
         defaultProfile = true,
         realmKey = self:GetForeverRuleset(),
     })
+    local global = self.db.global
+    if self:IsForeverClient() and not global.copperAmounts then
+        self:ScaleStatMoney(global, 10000)
+        local ledger = global.paymentLedger
+        for _, entry in ipairs(ledger and ledger.entries or {}) do
+            for _, field in ipairs({ "amount", "winnerAmount", "guildAmount" }) do
+                if type(entry[field]) == "number" then entry[field] = entry[field] * 10000 end
+            end
+            for _, payment in ipairs(entry.payments or {}) do
+                if type(payment.amount) == "number" then payment.amount = payment.amount * 10000 end
+            end
+        end
+        for _, entry in ipairs(global.auditLog or {}) do
+            for _, field in ipairs({ "amount", "winnerAmount", "guildAmount", "originalAmount", "finalAmount",
+                "oldAmount", "addedAmount", "newAmount", "oldDeathrollAmount", "statsAdded",
+                "deathrollStatsAdded", "pointsRemoved", "deathrollStatsRemoved" }) do
+                if type(entry[field]) == "number" then entry[field] = math.floor(entry[field] * 10000 + 0.5) end
+            end
+        end
+        if global.wager ~= DEFAULT_WAGER then
+            global.foreverWager = global.wager
+            global.wagerCurrency = "g"
+        end
+        global.copperAmounts = true
+    end
     self.game = self:NewGameState()
     self:EnsureStatProfiles()
     self:EnsurePaymentLedger()
@@ -135,12 +160,54 @@ function CrossGambling:ValidateWager(value)
     return self:ClampInteger(value, minWager, maxWager)
 end
 
+local wagerFactors = { g = 10000, s = 100, c = 1 }
+
+function CrossGambling:ValidateWagerCurrency(currency, amount)
+    local factor = wagerFactors[currency]
+    if type(amount) == "number" and factor and amount % factor == 0 then return currency end
+end
+
+function CrossGambling:FormatWager(amount, currency)
+    if not self:IsForeverClient() then return self:addCommas(amount) end
+    if not self:ValidateWagerCurrency(currency, amount) then return self:FormatMoney(amount) end
+    local suffix = currency == "g" and L["Common_GoldSuffix"]
+        or currency == "s" and L["Currency_SilverSuffix"] or L["Currency_CopperSuffix"]
+    return self:addCommas(amount / wagerFactors[currency]) .. suffix
+end
+
+function CrossGambling:GetWagerCurrency()
+    local currency = self.db.global.wagerCurrency
+    return wagerFactors[currency] and currency or "s"
+end
+
+function CrossGambling:GetConfiguredWagerAmount()
+    if self:IsForeverClient() then
+        local _, maximum = self:GetWagerLimits()
+        local factor = wagerFactors[self:GetWagerCurrency()]
+        return self:ClampInteger(self.db.global.foreverWager or 50, 1, math.max(1, math.floor(maximum / factor)))
+    end
+    return self.db.global.wager or DEFAULT_WAGER
+end
+
+function CrossGambling:GetConfiguredWager()
+    local amount = self:GetConfiguredWagerAmount()
+    if self:IsForeverClient() then
+        return amount * wagerFactors[self:GetWagerCurrency()]
+    end
+    return amount
+end
+
 function CrossGambling:GetWager()
     if self.game and self.game.wager then
         return self.game.wager
     end
 
-    return (self.db and self.db.global and self.db.global.wager) or DEFAULT_WAGER
+    return self:GetConfiguredWager()
+end
+
+function CrossGambling:GetWagerRollCeiling()
+    local wager = self:GetWager()
+    return self:IsForeverClient() and math.max(2, wager) or wager
 end
 
 function CrossGambling:SetWager(value)
@@ -148,8 +215,19 @@ function CrossGambling:SetWager(value)
         return
     end
 
-    local normalizedValue = self:ValidateWager(value) or self.db.global.wager or DEFAULT_WAGER
-    self.db.global.wager = normalizedValue
+    local normalizedValue
+    if self:IsForeverClient() then
+        local _, maximum = self:GetWagerLimits()
+        local factor = wagerFactors[self:GetWagerCurrency()]
+        if type(value) == "number" or self:TrimInput(value):match("^%d+$") then
+            normalizedValue = self:ClampInteger(value, 1, math.max(1, math.floor(maximum / factor)))
+        end
+        normalizedValue = normalizedValue or self:GetConfiguredWagerAmount()
+        self.db.global.foreverWager = normalizedValue
+    else
+        normalizedValue = self:ValidateWager(value) or self:GetConfiguredWagerAmount()
+        self.db.global.wager = normalizedValue
+    end
 
     if self.wagerInput then
         self.wagerInput:SetText(tostring(normalizedValue))

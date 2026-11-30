@@ -16,13 +16,72 @@ function CrossGambling:TrimInput(text)
 end
 
 function CrossGambling:IsForeverClient()
-    if type(RegionalUniqueNamesEnabled) == "function" then
-        return RegionalUniqueNamesEnabled() == true
+    if type(RegionalUniqueNamesEnabled) == "function" and RegionalUniqueNamesEnabled() then
+        return true
     end
     local interfaceVersion = select(4, GetBuildInfo())
     return type(interfaceVersion) == "number"
         and interfaceVersion >= 16000
         and interfaceVersion < 20000
+end
+
+function CrossGambling:CurrencyText(key)
+    return L[self:IsForeverClient() and (key .. "_Coins") or key]
+end
+
+function CrossGambling:StatMoney(amount)
+    return self:IsForeverClient() and self:FormatMoney(amount) or amount
+end
+
+function CrossGambling:MoneyText(amount)
+    if self:IsForeverClient() then return self:FormatMoney(amount) end
+    return self:addCommas(amount)
+end
+
+function CrossGambling:FormatMoney(amount)
+    amount = tonumber(amount) or 0
+    if not self:IsForeverClient() then
+        return self:addCommas(amount) .. L["Common_GoldSuffix"]
+    end
+
+    local value = math.abs(amount)
+    local parts = {}
+    local gold = math.floor(value / 10000)
+    local silver = math.floor(value / 100) % 100
+    local copper = value % 100
+    if gold > 0 then
+        parts[#parts + 1] = self:addCommas(gold) .. L["Common_GoldSuffix"]
+    end
+    if silver > 0 then parts[#parts + 1] = silver .. L["Currency_SilverSuffix"] end
+    if copper > 0 or #parts == 0 then parts[#parts + 1] = copper .. L["Currency_CopperSuffix"] end
+    return (amount < 0 and "-" or "") .. table.concat(parts, " ")
+end
+
+function CrossGambling:ParseMoney(value, requireSuffix)
+    if type(value) == "number" or not self:IsForeverClient() then
+        return tonumber(value)
+    end
+
+    local input = self:TrimInput(value):lower()
+    local sign = 1
+    if input:sub(1, 1) == "-" then
+        sign = -1
+        input = input:sub(2)
+    elseif input:sub(1, 1) == "+" then
+        input = input:sub(2)
+    end
+    if not requireSuffix and input:match("^%d+$") then return sign * tonumber(input) * 10000 end
+
+    local amount, previousUnit = 0, math.huge
+    local factors = { g = 10000, s = 100, c = 1 }
+    while input ~= "" do
+        local digits, suffix, rest = input:match("^(%d+)%s*([gsc])%s*(.*)$")
+        local factor = factors[suffix]
+        if not factor or factor >= previousUnit then return nil end
+        amount = amount + tonumber(digits) * factor
+        previousUnit, input = factor, rest
+    end
+    return previousUnit < math.huge and sign * amount or nil
 end
 
 function CrossGambling:GetSurnameSeparator()

@@ -25,7 +25,7 @@ end
 
 local function startFinale(addon, game)
     local elim  = game.elimination
-    local wager = addon:GetWager()
+    local wager = addon:GetWagerRollCeiling()
 
     local finalists = {}
     for i = 1, #game.players do
@@ -50,7 +50,7 @@ end
 
 local function startRound(addon, game)
     local elim  = game.elimination
-    local wager = addon:GetWager()
+    local wager = addon:GetWagerRollCeiling()
 
     elim.round   = elim.round + 1
     elim.pending = {}
@@ -73,7 +73,7 @@ local function resolveEliminationStep(addon, game)
     if #lowest > 1 then
         addon:Announce(string.format(
             L["EliminationMode_TieAtBetweenTypeRollToSee"],
-            lowestVal, table.concat(lowest, ", "), addon:GetWager()
+            lowestVal, table.concat(lowest, ", "), addon:GetWagerRollCeiling()
         ))
 
         elim.pending = {}
@@ -101,7 +101,7 @@ local function resolveEliminationStep(addon, game)
 end
 
 function EliminationMode:OnStartRolls(addon, game)
-    local wager = addon:GetWager()
+    local wager = addon:GetWagerRollCeiling()
     game.elimination = { alive = {}, pending = {}, eliminationOrder = {}, round = 1 }
 
     for i = 1, #game.players do
@@ -121,7 +121,7 @@ function EliminationMode:GetRollRange(addon, game)
     if elim and elim.finale then
         return 1, elim.finaleMax
     end
-    return 1, addon:GetWager()
+    return 1, addon:GetWagerRollCeiling()
 end
 
 function EliminationMode:GetCurrentTurn(addon, game)
@@ -160,7 +160,7 @@ function EliminationMode:OnRollReceived(addon, game, playerName, actualRoll, min
     end
 
     if not elim.alive[playerName] or not elim.pending[playerName] then return end
-    if minRoll ~= 1 or maxRoll ~= addon:GetWager() then return end
+    if minRoll ~= 1 or maxRoll ~= addon:GetWagerRollCeiling() then return end
 
     local player = addon:getPlayerByName(playerName)
     if not player or player.roll ~= nil then return end

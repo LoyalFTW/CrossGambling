@@ -6,7 +6,7 @@ local CrossGambling = ns.CG
 CGCall = CGCall or {}
 
 local ADDON_PREFIX = "CrossGambling"
-local ROSTER_PREFIX = "CGRoster"
+local ROSTER_PREFIX = CrossGambling:IsForeverClient() and "CGForeverRoster" or "CGRoster"
 local PROTOCOL_VERSION = 2
 local SNAPSHOT_CHUNK_SIZE = 160
 local MAX_SNAPSHOT_SIZE = 32768
@@ -195,14 +195,14 @@ function CrossGambling:NewSessionId()
 end
 
 function CrossGambling:GetCommProtocolVersion()
-    return PROTOCOL_VERSION
+    return self:IsForeverClient() and 3 or PROTOCOL_VERSION
 end
 
 function CrossGambling:SendProtocolMessage(event, payload, sessionId, method, priorityOverride)
     if self:IsBotTest() then return end
     self.outgoingProtocolSequence = (self.outgoingProtocolSequence or 0) + 1
     local message = table.concat({
-        "V" .. PROTOCOL_VERSION,
+        "V" .. self:GetCommProtocolVersion(),
         sessionId or "-",
         tostring(self.outgoingProtocolSequence),
         event,
@@ -227,7 +227,7 @@ function CrossGambling:SendMsg(event, arg1)
         if self.game.sessionId then
             self:SendProtocolMessage(event, arg1 ~= nil and tostring(arg1) or "", self.game.sessionId, method)
         end
-        if event ~= "STATE_CHUNK" then
+        if event ~= "STATE_CHUNK" and not self:IsForeverClient() then
             local priority = immediateMessages[event] and "ALERT" or "NORMAL"
             pcall(ChatThrottleLib.SendAddonMessage, ChatThrottleLib, priority, ADDON_PREFIX, msg, self:ResolveChatChannel(method))
         end
@@ -241,6 +241,7 @@ function CrossGambling:BuildPublicGameState()
         state = game.state,
         chatMethod = game.chatMethod,
         wager = game.wager,
+        wagerCurrency = game.wagerCurrency,
         houseCut = game.houseCut,
         house = game.house == true,
         hostName = game.hostName,
@@ -418,13 +419,14 @@ function CrossGambling:ApplyStateSnapshot(snapshot, sender, sessionId)
         return
     end
     game.sessionId = sessionId
-    game.protocolVersion = PROTOCOL_VERSION
+    game.protocolVersion = self:GetCommProtocolVersion()
     game.host = false
     game.hostName = sender
     game.mode = snapshot.mode
     game.state = snapshot.state
     game.chatMethod = snapshot.chatMethod == "GUILD" and "GUILD" or snapshot.chatMethod == "RAID" and "RAID" or "PARTY"
     game.wager = self:ValidateWager(snapshot.wager) or self:GetWager()
+    game.wagerCurrency = self:ValidateWagerCurrency(snapshot.wagerCurrency, game.wager)
     game.houseCut = self:NormalizeHouseCutValue(snapshot.houseCut) or self:GetHouseCut()
     game.house = snapshot.house == true
     game.doubleOrNothingEnabled = snapshot.doubleOrNothingEnabled == true
@@ -647,7 +649,7 @@ function CrossGambling:OnLiveRosterMessage(msg, channel, sender)
             self:ResetGameState()
         end
         game.sessionId = sessionId
-        game.protocolVersion = PROTOCOL_VERSION
+        game.protocolVersion = self:GetCommProtocolVersion()
         game.host = false
         game.hostName = shortSender
         game.state = "REGISTER"
@@ -666,7 +668,7 @@ function CrossGambling:OnLiveRosterMessage(msg, channel, sender)
         end
         self:ResetGameState()
         game.sessionId = sessionId
-        game.protocolVersion = PROTOCOL_VERSION
+        game.protocolVersion = self:GetCommProtocolVersion()
         game.hostName = shortSender
         game.state = "REGISTER"
         if CGCall["DisableClient"] then
@@ -712,11 +714,11 @@ function CrossGambling:OnAddonMessage(event, prefix, msg, channel, sender)
     local receivedProtocolSequence
     local receivedSessionId
     if protocol then
-        if tonumber(protocol) ~= PROTOCOL_VERSION then
+        if tonumber(protocol) ~= self:GetCommProtocolVersion() then
             return
         end
         self.protocolPeers = self.protocolPeers or {}
-        self.protocolPeers[shortSender] = PROTOCOL_VERSION
+        self.protocolPeers[shortSender] = self:GetCommProtocolVersion()
         self.protocolSequences = self.protocolSequences or {}
         self.protocolSeenSequences = self.protocolSeenSequences or {}
         local sequenceKey = shortSender .. "\031" .. sessionId
@@ -767,7 +769,7 @@ function CrossGambling:OnAddonMessage(event, prefix, msg, channel, sender)
                     self:ResetGameState()
                 end
                 self.game.sessionId = sessionId
-                self.game.protocolVersion = PROTOCOL_VERSION
+                self.game.protocolVersion = self:GetCommProtocolVersion()
                 self.game.hostName = shortSender
             elseif protocolEvent == "STATE_CHUNK" and self.game.state == "START" then
                 if self.closedSessions and self.closedSessions[sessionId] then
@@ -798,7 +800,7 @@ function CrossGambling:OnAddonMessage(event, prefix, msg, channel, sender)
         if protocolPayload ~= "" then
             msg = msg .. ":" .. protocolPayload
         end
-    elseif self.protocolPeers and self.protocolPeers[shortSender] == PROTOCOL_VERSION then
+    elseif self:IsForeverClient() or (self.protocolPeers and self.protocolPeers[shortSender] == self:GetCommProtocolVersion()) then
         return
     end
 
@@ -952,7 +954,16 @@ end
 
 CGCall["SET_WAGER"] = function(value)
     local self = CrossGambling
-    self.game.wager = self:ValidateWager(value) or self:GetWager()
+    if self:IsForeverClient() then
+        local amount, currency = (value or ""):match("^(%d+)|([gsc])$")
+        local wager = tonumber(amount)
+        if self:ValidateWager(wager) == wager and self:ValidateWagerCurrency(currency, wager) then
+            self.game.wager = wager
+            self.game.wagerCurrency = currency
+        end
+    else
+        self.game.wager = self:ValidateWager(value) or self:GetWager()
+    end
 end
 
 CGCall["GAME_MODE"] = function(value)

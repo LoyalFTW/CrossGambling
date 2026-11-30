@@ -278,43 +278,43 @@ function CrossGambling:FormatAuditEntry(entry)
         local delta = tonumber(entry.addedAmount) or 0
         local deltaColor = delta >= 0 and green or red
         return string.format(
-            L["History_StatsBeforeChangeAfter"],
+            self:CurrencyText("History_StatsBeforeChangeAfter"),
             dim, ts, reset, gold, reset, name, entry.player or "?", reset,
-            dim, reset, self:addCommas(entry.oldAmount or 0), dim, reset, deltaColor, delta, reset, dim, reset, self:addCommas(entry.newAmount or 0)
+            dim, reset, self:MoneyText(entry.oldAmount or 0), dim, reset, deltaColor, self:StatMoney(delta), reset, dim, reset, self:MoneyText(entry.newAmount or 0)
         )
     elseif entry.action == "joinStats" then
         return string.format(
-            L["History_LinkedAltStatsDeathroll"],
+            self:CurrencyText("History_LinkedAltStatsDeathroll"),
             dim, ts, reset, gold, reset, name, entry.altname or "?", reset, name, entry.mainname or "?", reset,
-            dim, reset, self:addCommas(entry.statsAdded or 0), dim, reset, self:addCommas(entry.deathrollStatsAdded or 0)
+            dim, reset, self:MoneyText(entry.statsAdded or 0), dim, reset, self:MoneyText(entry.deathrollStatsAdded or 0)
         )
     elseif entry.action == "unjoinStats" then
         return string.format(
-            L["History_UnlinkedAltFromStatsDeathroll"],
+            self:CurrencyText("History_UnlinkedAltFromStatsDeathroll"),
             dim, ts, reset, orange, reset, name, entry.altname or "?", reset, name, entry.mainname or "?", reset,
-            dim, reset, self:addCommas(entry.pointsRemoved or 0), dim, reset, self:addCommas(entry.deathrollStatsRemoved or 0)
+            dim, reset, self:MoneyText(entry.pointsRemoved or 0), dim, reset, self:MoneyText(entry.deathrollStatsRemoved or 0)
         )
     elseif entry.action == "debt" then
         local text = string.format(
-            L["History_RoundResultOwesG"],
+            self:CurrencyText("History_RoundResultOwesG"),
             dim, ts, reset, gold, reset, name, entry.loser or "?", reset, name, entry.winner or "?", reset,
-            red, self:addCommas(entry.winnerAmount or entry.amount or 0), reset
+            red, self:MoneyText(entry.winnerAmount or entry.amount or 0), reset
         )
         if (tonumber(entry.guildAmount) or 0) > 0 then
-            text = text .. L["History_Plus"] .. self:addCommas(entry.guildAmount) .. L["Game_GToTheGuild"]
+            text = text .. L["History_Plus"] .. self:MoneyText(entry.guildAmount) .. self:CurrencyText("Game_GToTheGuild")
         end
         if entry.ledgerId then text = text .. "  " .. dim .. L["History_Debt"] .. entry.ledgerId .. "]" .. reset end
         return text
     elseif entry.action == "payment" or entry.action == "paymentUndo" then
-        return string.format(L["History_GDebt"], dim, ts, reset,
+        return string.format(self:CurrencyText("History_GDebt"), dim, ts, reset,
             entry.action == "payment" and green or orange, entry.action == "payment" and L["History_PaymentRecorded"] or L["History_PaymentUndone"], reset,
-            entry.player or "?", entry.recipient or "?", self:addCommas(entry.amount or 0), tostring(entry.ledgerId or "?"))
+            entry.player or "?", entry.recipient or "?", self:MoneyText(entry.amount or 0), tostring(entry.ledgerId or "?"))
     elseif entry.action == "doubleOrNothing" then
         local outcome = entry.outcome or "unknown"
         local outcomeText
         local outcomeColor = orange
         if outcome == "doubled" then
-            outcomeText = L["History_DOUBLEDTo"] .. self:addCommas(entry.finalAmount or 0) .. L["Common_GoldSuffix"]
+            outcomeText = L["History_DOUBLEDTo"] .. self:FormatMoney(entry.finalAmount or 0)
             outcomeColor = red
         elseif outcome == "cleared" then
             outcomeText = L["History_CLEAREDNothingOwed"]
@@ -326,15 +326,15 @@ function CrossGambling:FormatAuditEntry(entry)
         end
         local rollText = entry.rolledOne and ("  " .. entry.rolledOne .. L["History_Rolled1"]) or ""
         return string.format(
-            L["History_DoubleOrNothingVsOriginalGOutcome"],
+            self:CurrencyText("History_DoubleOrNothingVsOriginalGOutcome"),
             dim, ts, reset, gold, reset, name, entry.loser or "?", reset, name, entry.winner or "?", reset,
-            dim, reset, self:addCommas(entry.originalAmount or 0), dim, reset, outcomeColor, outcomeText, reset, rollText
+            dim, reset, self:MoneyText(entry.originalAmount or 0), dim, reset, outcomeColor, outcomeText, reset, rollText
         )
     elseif entry.action == "deleteStat" then
         return string.format(
-            L["History_DeletedStatsStatsDeathroll"],
+            self:CurrencyText("History_DeletedStatsStatsDeathroll"),
             dim, ts, reset, red, reset, name, entry.player or "?", reset,
-            dim, reset, self:addCommas(entry.oldAmount or 0), dim, reset, self:addCommas(entry.oldDeathrollAmount or 0)
+            dim, reset, self:MoneyText(entry.oldAmount or 0), dim, reset, self:MoneyText(entry.oldDeathrollAmount or 0)
         )
     elseif entry.action == "resetStats" then
         return string.format(
@@ -497,42 +497,42 @@ function CrossGambling:auditMerges()
     for i, entry in ipairs(self.db.global.auditLog) do
         if entry.action == "updateStat" then
             self:AnnounceOrPrint(string.format(
-                L["History_UpdatedStatsForOldAddedNew"],
-                i, entry.timestamp, entry.player, entry.oldAmount, entry.addedAmount, entry.newAmount
+                self:CurrencyText("History_UpdatedStatsForOldAddedNew"),
+                i, entry.timestamp, entry.player, self:StatMoney(entry.oldAmount), self:StatMoney(entry.addedAmount), self:StatMoney(entry.newAmount)
             ))
         elseif entry.action == "joinStats" then
             self:AnnounceOrPrint(string.format(
-                L["History_JoinedAltToMainWithStatsAnd"],
-                i, entry.timestamp, entry.altname, entry.mainname, entry.statsAdded or 0, entry.deathrollStatsAdded or 0
+                self:CurrencyText("History_JoinedAltToMainWithStatsAnd"),
+                i, entry.timestamp, entry.altname, entry.mainname, self:StatMoney(entry.statsAdded or 0), self:StatMoney(entry.deathrollStatsAdded or 0)
             ))
         elseif entry.action == "unjoinStats" then
             self:AnnounceOrPrint(string.format(
-                L["History_UnjoinedAltFromMainPointsSubtractedDeathroll"],
-                i, entry.timestamp, entry.altname, entry.mainname, entry.pointsRemoved or 0, entry.deathrollStatsRemoved or 0
+                self:CurrencyText("History_UnjoinedAltFromMainPointsSubtractedDeathroll"),
+                i, entry.timestamp, entry.altname, entry.mainname, self:StatMoney(entry.pointsRemoved or 0), self:StatMoney(entry.deathrollStatsRemoved or 0)
             ))
         elseif entry.action == "debt" then
             self:AnnounceOrPrint(string.format(
-                L["History_OwesG"],
-                i, entry.timestamp, entry.loser or "?", entry.winner or "?", entry.winnerAmount or entry.amount or 0
+                self:CurrencyText("History_OwesG"),
+                i, entry.timestamp, entry.loser or "?", entry.winner or "?", self:StatMoney(entry.winnerAmount or entry.amount or 0)
             ))
             if (tonumber(entry.guildAmount) or 0) > 0 then
-                self:AnnounceOrPrint(string.format(L["History_PlusGToTheGuild"], entry.guildAmount))
+                self:AnnounceOrPrint(string.format(self:CurrencyText("History_PlusGToTheGuild"), self:StatMoney(entry.guildAmount)))
             end
         elseif entry.action == "payment" or entry.action == "paymentUndo" then
-            self:AnnounceOrPrint(string.format(L["History_GDebt2"], i, entry.timestamp,
+            self:AnnounceOrPrint(string.format(self:CurrencyText("History_GDebt2"), i, entry.timestamp,
                 entry.action == "payment" and L["History_PaymentRecorded2"] or L["History_PaymentUndone2"], entry.player or "?", entry.recipient or "?",
-                entry.amount or 0, tostring(entry.ledgerId or "?")))
+                self:StatMoney(entry.amount or 0), tostring(entry.ledgerId or "?")))
         elseif entry.action == "doubleOrNothing" then
             self:AnnounceOrPrint(string.format(
-                L["History_DoubleOrNothingVsOriginalGOutcome2"],
-                i, entry.timestamp, entry.loser or "?", entry.winner or "?", entry.originalAmount or 0,
-                outcomeLabels[entry.outcome or "unknown"] or entry.outcome, entry.finalAmount or 0,
+                self:CurrencyText("History_DoubleOrNothingVsOriginalGOutcome2"),
+                i, entry.timestamp, entry.loser or "?", entry.winner or "?", self:StatMoney(entry.originalAmount or 0),
+                outcomeLabels[entry.outcome or "unknown"] or entry.outcome, self:StatMoney(entry.finalAmount or 0),
                 entry.rolledOne and (", " .. entry.rolledOne .. L["History_Rolled1"]) or ""
             ))
         elseif entry.action == "deleteStat" then
             self:AnnounceOrPrint(string.format(
-                L["History_DeletedStatsForStatsDeathroll"],
-                i, entry.timestamp, entry.player or "?", entry.oldAmount or 0, entry.oldDeathrollAmount or 0
+                self:CurrencyText("History_DeletedStatsForStatsDeathroll"),
+                i, entry.timestamp, entry.player or "?", self:StatMoney(entry.oldAmount or 0), self:StatMoney(entry.oldDeathrollAmount or 0)
             ))
         elseif entry.action == "resetStats" then
             self:AnnounceOrPrint(string.format(
