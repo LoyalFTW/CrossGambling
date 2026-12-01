@@ -346,7 +346,7 @@ function CrossGambling:StartDoubleOrNothingRoll()
     self.game.state = "DOUBLE_OR_NOTHING_ROLL"
     doubleOrNothing.started = true
     doubleOrNothing.turn = doubleOrNothing.loser
-    doubleOrNothing.max = doubleOrNothing.amount
+    doubleOrNothing.max = doubleOrNothing.amount / self:GetWagerUnit()
     self:UnRegisterChatEvents()
     self:SyncDoubleOrNothingRoll()
     self:QueueGameBoardRefresh()
@@ -426,7 +426,7 @@ end
 function CrossGambling:BeginDoubleOrNothing(loserName, winnerName, amount, modeName, allowHouseCut)
     local game = self.game
     amount = tonumber(amount)
-    if not game or not game.host or not game.doubleOrNothingEnabled or not amount or amount < 2 then
+    if not game or not game.host or not game.doubleOrNothingEnabled or not amount or amount / self:GetWagerUnit() < 2 then
         return false
     end
 

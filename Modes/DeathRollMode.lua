@@ -18,12 +18,12 @@ local function PromptNextRoll(addon, game)
 end
 
 function DeathRollMode:OnStartRolls(addon, game)
-    game.deathroll = { max = addon:GetWagerRollCeiling(), turn = 1 }
+    game.deathroll = { max = addon:GetWagerRollAmount(), turn = 1 }
     PromptNextRoll(addon, game)
 end
 
 function DeathRollMode:GetRollRange(addon, game)
-    return 1, (game.deathroll and game.deathroll.max) or addon:GetWagerRollCeiling()
+    return 1, (game.deathroll and game.deathroll.max) or addon:GetWagerRollAmount()
 end
 
 function DeathRollMode:GetCurrentTurn(addon, game)
@@ -89,7 +89,7 @@ function DeathRollMode:OnRemoteRoll(addon, game, playerName, value)
     local roll = tonumber(value)
     if not roll then return end
 
-    game.deathroll = game.deathroll or { max = addon:GetWagerRollCeiling(), turn = 1 }
+    game.deathroll = game.deathroll or { max = addon:GetWagerRollAmount(), turn = 1 }
     if roll > 1 then
         game.deathroll.max = roll
     end

@@ -27,7 +27,7 @@ function CrossGambling:NewHighLowMode(name, description, options)
     Mode.description = description
 
     local function RollCeiling(addon)
-        return options.fixedMax or addon:GetWagerRollCeiling()
+        return options.fixedMax or addon:GetWagerRollAmount()
     end
 
     local function StartTieBreaker(addon, game, tieType, names)
@@ -75,7 +75,7 @@ function CrossGambling:NewHighLowMode(name, description, options)
             end
             hl.winners    = highest
             hl.losers     = lowest
-            hl.amountOwed = options.stakeIsWager and addon:GetWager() or (highValue - lowValue)
+            hl.amountOwed = options.stakeIsWager and addon:GetWager() or (highValue - lowValue) * addon:GetWagerUnit()
         elseif hl.stage == "high" then
             hl.winners = highest
         else

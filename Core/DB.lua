@@ -205,8 +205,20 @@ function CrossGambling:GetWager()
     return self:GetConfiguredWager()
 end
 
+function CrossGambling:GetWagerUnit()
+    if not self:IsForeverClient() then return 1 end
+    if self.game and self.game.wager then
+        return wagerFactors[self.game.wagerCurrency] or 1
+    end
+    return wagerFactors[self:GetWagerCurrency()]
+end
+
+function CrossGambling:GetWagerRollAmount()
+    return self:GetWager() / self:GetWagerUnit()
+end
+
 function CrossGambling:GetWagerRollCeiling()
-    local wager = self:GetWager()
+    local wager = self:GetWagerRollAmount()
     return self:IsForeverClient() and math.max(2, wager) or wager
 end
 

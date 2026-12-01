@@ -6,7 +6,7 @@ local CrossGambling = ns.CG
 CGCall = CGCall or {}
 
 local ADDON_PREFIX = "CrossGambling"
-local ROSTER_PREFIX = CrossGambling:IsForeverClient() and "CGForeverRoster" or "CGRoster"
+local ROSTER_PREFIX = CrossGambling:IsForeverClient() and "CGForeverRoster5" or "CGRoster"
 local PROTOCOL_VERSION = 2
 local SNAPSHOT_CHUNK_SIZE = 160
 local MAX_SNAPSHOT_SIZE = 32768
@@ -195,7 +195,7 @@ function CrossGambling:NewSessionId()
 end
 
 function CrossGambling:GetCommProtocolVersion()
-    return self:IsForeverClient() and 3 or PROTOCOL_VERSION
+    return self:IsForeverClient() and 5 or PROTOCOL_VERSION
 end
 
 function CrossGambling:SendProtocolMessage(event, payload, sessionId, method, priorityOverride)
