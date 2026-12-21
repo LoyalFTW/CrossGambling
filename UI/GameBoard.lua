@@ -1,6 +1,7 @@
 local _, ns = ...
 local L = ns.L
 local CrossGambling = ns.CG
+local Foundry = _G.Foundry_1_0
 
 local GameBoard = {
     adapters = {},
@@ -508,10 +509,8 @@ function GameBoard:BuildView(addon)
     return view
 end
 
-function Controller:AcquireRow(index)
-    local row = self.rows[index]
-    if row then return row end
-    row = CreateFrame("Frame", nil, self.content, "BackdropTemplate")
+function Controller:CreatePlayerRow(parent)
+    local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     row:SetSize(self.width - 30, self.rowHeight)
     row:EnableMouse(true)
     row:SetBackdrop(ROW_BACKDROP)
@@ -568,15 +567,18 @@ function Controller:AcquireRow(index)
         end
     end)
 
-    self.rows[index] = row
     return row
 end
 
-function Controller:AcquirePayoutRow(index)
-    local row = self.payoutRows[index]
-    if row then return row end
+function Controller:AcquireRow(index)
+    if not self.rows[index] then
+        self.rows[index] = self:CreatePlayerRow(self.content)
+    end
+    return self.rows[index]
+end
 
-    row = CreateFrame("Frame", nil, self.content, "BackdropTemplate")
+function Controller:CreatePayoutRow(parent)
+    local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     row:SetWidth(self.width - 38)
     row:SetBackdrop(ROW_BACKDROP)
     row:SetBackdropColor(0.13, 0.11, 0.06, 0.92)
@@ -600,8 +602,101 @@ function Controller:AcquirePayoutRow(index)
         if row.ledgerId then self.addon:ShowPaymentLedger(nil, row.ledgerId) end
     end)
 
-    self.payoutRows[index] = row
     return row
+end
+
+function Controller:AcquirePayoutRow(index)
+    if not self.payoutRows[index] then
+        self.payoutRows[index] = self:CreatePayoutRow(self.content)
+    end
+    return self.payoutRows[index]
+end
+
+function Controller:PayoutNames(payout)
+    local recipient = payout.winnerAmount > 0 and payout.winner or L["GameBoard_TheGuild"]
+    return payout.loser .. L["Common_Owes"] .. recipient
+end
+
+function Controller:UpdatePayoutRow(row, payout)
+    row.names:SetText(self:PayoutNames(payout))
+    local amounts = L["GameBoard_Winner"] .. self.addon:FormatMoney(payout.winnerAmount)
+    if payout.guildAmount > 0 then
+        amounts = amounts .. L["GameBoard_Guild"] .. self.addon:FormatMoney(payout.guildAmount)
+    end
+    row.amounts:SetText(amounts)
+    row.ledgerId = payout.ledgerId
+    row.ledgerButton:SetShown(row.ledgerId ~= nil)
+    row:SetHeight(math.max(16, row.names:GetStringHeight()) + (row.ledgerId and 45 or 25))
+    row:Show()
+end
+
+function Controller:UpdatePlayerRow(frame, data)
+    if frame.playerName ~= data.name then
+        frame.flashRemaining = nil
+        frame.flash:Hide()
+        frame.hover:Hide()
+    end
+    local color = ROLE_COLORS[data.role] or ROLE_COLORS.normal
+    frame:SetBackdropColor(color[1], color[2], color[3], color[4])
+    frame.rank:SetText(data.rank)
+    frame.name:SetText(classColorName(data.name))
+    frame.playerName = data.name
+    frame.badge:SetText(data.badge or "")
+    frame:SetAlpha(data.role == "out" and 0.62 or 1)
+    frame:Show()
+
+    local remaining = data.flashUntil and data.flashUntil - GetTime()
+    if remaining and remaining > 0 then
+        frame.flashRemaining = remaining
+        frame.flash:SetAlpha(remaining / 0.65)
+        frame.flash:Show()
+    end
+end
+
+function Controller:InitializeListRow(holder, entry)
+    if holder.playerRow then holder.playerRow:Hide() end
+    if holder.payoutRow then holder.payoutRow:Hide() end
+    if holder.columnText then holder.columnText:Hide() end
+
+    if entry.kind == "player" then
+        if not holder.playerRow then
+            holder.playerRow = self:CreatePlayerRow(holder)
+            holder.playerRow:SetPoint("TOPLEFT")
+            holder.playerRow:SetPoint("TOPRIGHT")
+        end
+        self:UpdatePlayerRow(holder.playerRow, entry.data)
+    elseif entry.kind == "payout" then
+        if not holder.payoutRow then
+            holder.payoutRow = self:CreatePayoutRow(holder)
+            holder.payoutRow:SetPoint("TOPLEFT")
+        end
+        self:UpdatePayoutRow(holder.payoutRow, entry.data)
+    else
+        if not holder.columnText then
+            holder.columnText = holder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            holder.columnText:SetPoint("TOPLEFT", 0, -5)
+            holder.columnText:SetText(COLUMN_TEXT)
+        end
+        holder.columnText:Show()
+    end
+end
+
+function Controller:RefreshList(view, payouts, completedChanged)
+    local entries = {}
+    for _, payout in ipairs(payouts) do
+        self.payoutMeasure:SetText(self:PayoutNames(payout))
+        local height = math.max(16, self.payoutMeasure:GetStringHeight()) + (payout.ledgerId and 45 or 25)
+        entries[#entries + 1] = {kind = "payout", data = payout, height = height + 2}
+    end
+    if #payouts > 0 and #view.rows > 0 then
+        entries[#entries + 1] = {kind = "columns", height = 24}
+    end
+    for _, data in ipairs(view.rows) do
+        entries[#entries + 1] = {kind = "player", data = data, height = self.rowHeight}
+    end
+    local offset = not completedChanged and self.scroll:GetScrollPercentage() or 0
+    self.list:SetData(entries)
+    self.scroll:SetScrollPercentage(offset or 0, true)
 end
 
 function Controller:Refresh()
@@ -612,12 +707,47 @@ function Controller:Refresh()
     else
         view = GameBoard:BuildView(self.addon)
     end
-    self.header:SetText(L["GameBoard_GameBoard"] .. view.title)
+    if self.headerContext then
+        self.header:SetText(L["GameBoard_GameBoard2"])
+        self.headerContext:SetText(view.title)
+    else
+        self.header:SetText(L["GameBoard_GameBoard"] .. view.title)
+    end
     self.status:SetText(view.status)
     local payouts = view.payouts or {}
     local hasPayouts = #payouts > 0
     self.columns:SetText(hasPayouts and L["GameBoard_BadgePayouts"] or COLUMN_TEXT)
     self.empty:SetShown(#view.rows == 0 and not hasPayouts and not view.completed)
+    local completed = view.completed and view or nil
+    local completedChanged = self.completedView ~= completed
+    self.completedView = completed
+
+    local present = {}
+    local now = GetTime()
+    for _, data in ipairs(view.rows) do
+        local prior = self.previousRolls[data.name]
+        if data.roll ~= nil and self.knownPlayers[data.name] and tostring(prior) ~= tostring(data.roll) then
+            self.flashUntil[data.name] = now + 0.65
+        end
+        data.flashUntil = self.flashUntil[data.name]
+        self.knownPlayers[data.name] = true
+        self.previousRolls[data.name] = data.roll
+        present[data.name] = true
+    end
+    for name in pairs(self.previousRolls) do
+        if not present[name] then self.previousRolls[name] = nil end
+    end
+    for name in pairs(self.knownPlayers) do
+        if not present[name] then
+            self.knownPlayers[name] = nil
+            self.flashUntil[name] = nil
+        end
+    end
+    if self.list then
+        self:RefreshList(view, payouts, completedChanged)
+        return
+    end
+
     self.rollColumns:SetShown(hasPayouts and #view.rows > 0)
     for _, row in ipairs(self.payoutRows) do row:Hide() end
     for _, frame in ipairs(self.rows) do frame:Hide() end
@@ -626,19 +756,8 @@ function Controller:Refresh()
     for i, payout in ipairs(payouts) do
         local row = self:AcquirePayoutRow(i)
         row:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, -offset)
-        local recipient = payout.winnerAmount > 0 and payout.winner or L["GameBoard_TheGuild"]
-        row.names:SetText(payout.loser .. L["Common_Owes"] .. recipient)
-        local amounts = L["GameBoard_Winner"] .. self.addon:FormatMoney(payout.winnerAmount)
-        if payout.guildAmount > 0 then
-            amounts = amounts .. L["GameBoard_Guild"] .. self.addon:FormatMoney(payout.guildAmount)
-        end
-        row.amounts:SetText(amounts)
-        row.ledgerId = payout.ledgerId
-        row.ledgerButton:SetShown(row.ledgerId ~= nil)
-        local height = math.max(16, row.names:GetStringHeight()) + (row.ledgerId and 45 or 25)
-        row:SetHeight(height)
-        row:Show()
-        offset = offset + height + 2
+        self:UpdatePayoutRow(row, payout)
+        offset = offset + row:GetHeight() + 2
     end
     if self.rollColumns:IsShown() then
         self.rollColumns:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, -offset - 5)
@@ -649,41 +768,19 @@ function Controller:Refresh()
         local frame = self:AcquireRow(i)
         frame:ClearAllPoints()
         frame:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, -offset - (i - 1) * self.rowHeight)
-        local color = ROLE_COLORS[data.role] or ROLE_COLORS.normal
-        frame:SetBackdropColor(color[1], color[2], color[3], color[4])
-        frame.rank:SetText(data.rank)
-        frame.name:SetText(classColorName(data.name))
-        frame.playerName = data.name
-        frame.badge:SetText(data.badge or "")
-        frame:SetAlpha(data.role == "out" and 0.62 or 1)
-        frame:Show()
-
-        local prior = self.previousRolls[data.name]
-        if data.roll ~= nil and self.knownPlayers[data.name] and tostring(prior) ~= tostring(data.roll) then
-            frame.flashRemaining = 0.65
-            frame.flash:SetAlpha(1)
-            frame.flash:Show()
-        end
-        self.knownPlayers[data.name] = true
-        self.previousRolls[data.name] = data.roll
+        self:UpdatePlayerRow(frame, data)
     end
 
-    local present = {}
-    for _, data in ipairs(view.rows) do present[data.name] = true end
-    for name in pairs(self.previousRolls) do
-        if not present[name] then self.previousRolls[name] = nil end
-    end
-    for name in pairs(self.knownPlayers) do
-        if not present[name] then self.knownPlayers[name] = nil end
-    end
     self.content:SetHeight(math.max(1, offset + #view.rows * self.rowHeight))
-    if self.completedView ~= (view.completed and view or nil) then
-        self.completedView = view.completed and view or nil
+    if completedChanged then
         self.scroll:SetVerticalScroll(0)
     end
 end
 
 function GameBoard:Create(addon, parent, options)
+    if self.active and self.active.list then
+        self.active.list:Destroy()
+    end
     self.serial = self.serial + 1
     options = options or {}
     local controller = setmetatable({
@@ -697,38 +794,68 @@ function GameBoard:Create(addon, parent, options)
         payoutRows = {},
         previousRolls = {},
         knownPlayers = {},
+        flashUntil = {},
     }, Controller)
 
     parent:SetSize(controller.width, controller.height)
     controller.header = options.header
+    controller.headerContext = options.headerContext
     controller.header:SetText(L["GameBoard_GameBoard2"])
 
+    local headerHeight = options.headerHeight or 0
     controller.status = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    controller.status:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -8)
-    controller.status:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -10, -8)
+    controller.status:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -8 - headerHeight)
+    controller.status:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -10, -8 - headerHeight)
     controller.status:SetJustifyH("LEFT")
 
     controller.columns = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    controller.columns:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -28)
-    controller.columns:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -25, -28)
+    controller.columns:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -28 - headerHeight)
+    controller.columns:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -25, -28 - headerHeight)
     controller.columns:SetJustifyH("LEFT")
     controller.columns:SetText(COLUMN_TEXT)
 
-    controller.scroll = CreateFrame("ScrollFrame", "CrossGamblingGameBoardScroll" .. self.serial, parent, "UIPanelScrollFrameTemplate")
-    controller.scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -45)
-    controller.scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -27, 9)
-    if options.styleScrollBar then options.styleScrollBar(controller.scroll) end
-    controller.scroll:EnableMouseWheel(true)
+    if options.modernList and Foundry.List and type(ScrollUtil) == "table"
+        and type(ScrollUtil.InitScrollBoxListWithScrollBar) == "function"
+        and type(CreateScrollBoxListLinearView) == "function" and type(CreateDataProvider) == "function" then
+        controller.list = Foundry.List:New({
+            name = "CrossGamblingGameBoard" .. self.serial,
+            parent = parent,
+            elementType = "Frame",
+            extentCalculator = function(_, entry) return entry.height end,
+            initializer = function(frame, entry) controller:InitializeListRow(frame, entry) end,
+            managedScrollBarVisibility = type(ScrollUtil.AddManagedScrollBarVisibilityBehavior) == "function",
+        })
+    end
+    if controller.list then
+        local handles = controller.list:GetNativeHandles()
+        controller.scroll = handles.scrollBox
+        controller.scroll:ClearAllPoints()
+        controller.scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -45 - headerHeight)
+        controller.scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -20, 9)
+        handles.scrollBar:ClearAllPoints()
+        handles.scrollBar:SetPoint("TOPLEFT", controller.scroll, "TOPRIGHT", 4, 0)
+        handles.scrollBar:SetPoint("BOTTOMLEFT", controller.scroll, "BOTTOMRIGHT", 4, 0)
+        controller.payoutMeasure = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        controller.payoutMeasure:SetWidth(controller.width - 52)
+        controller.payoutMeasure:SetWordWrap(true)
+        controller.payoutMeasure:Hide()
+    else
+        controller.scroll = CreateFrame("ScrollFrame", "CrossGamblingGameBoardScroll" .. self.serial, parent, "UIPanelScrollFrameTemplate")
+        controller.scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -45 - headerHeight)
+        controller.scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -27, 9)
+        if options.styleScrollBar then options.styleScrollBar(controller.scroll) end
+        controller.scroll:EnableMouseWheel(true)
 
-    controller.content = CreateFrame("Frame", nil, controller.scroll)
-    controller.content:SetSize(controller.width - 30, 1)
-    controller.scroll:SetScrollChild(controller.content)
-    controller.rollColumns = controller.content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    controller.rollColumns:SetText(COLUMN_TEXT)
-    controller.scroll:SetScript("OnMouseWheel", function(frame, delta)
-        local maximum = math.max(0, controller.content:GetHeight() - frame:GetHeight())
-        frame:SetVerticalScroll(math.max(0, math.min(frame:GetVerticalScroll() - delta * controller.rowHeight, maximum)))
-    end)
+        controller.content = CreateFrame("Frame", nil, controller.scroll)
+        controller.content:SetSize(controller.width - 30, 1)
+        controller.scroll:SetScrollChild(controller.content)
+        controller.rollColumns = controller.content:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        controller.rollColumns:SetText(COLUMN_TEXT)
+        controller.scroll:SetScript("OnMouseWheel", function(frame, delta)
+            local maximum = math.max(0, controller.content:GetHeight() - frame:GetHeight())
+            frame:SetVerticalScroll(math.max(0, math.min(frame:GetVerticalScroll() - delta * controller.rowHeight, maximum)))
+        end)
+    end
 
     controller.empty = parent:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     controller.empty:SetPoint("CENTER", controller.scroll, "CENTER", 0, 0)

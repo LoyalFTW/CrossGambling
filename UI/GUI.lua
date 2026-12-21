@@ -1,16 +1,9 @@
 local _, ns = ...
 local L = ns.L
 local CrossGambling = ns.CG
+local Foundry = _G.Foundry_1_0
 
 local addonObject = CrossGambling
-local CG = "Interface\\AddOns\\CrossGambling\\media\\CG.tga"
-local Backdrop = {
-	bgFile = CG,
-	edgeFile = CG,
-	tile = false, tileSize = 0, edgeSize = 1,
-	insets = {left = 1, right = 1, top = 1, bottom = 1},
-
-}
 local playerNameColor = "|c" .. RAID_CLASS_COLORS[select(2, UnitClass("player"))].colorStr
 local frameColor  = CGTheme._frameColor
 local buttonColor = CGTheme._buttonColor
@@ -21,16 +14,16 @@ local SideClr = CGTheme._sideFrames
 
 local ButtonColors = function(self)
     if not self.SetBackdrop then Mixin(self, BackdropTemplateMixin) end
-    self:SetBackdrop(Backdrop)
-    self:SetBackdropBorderColor(0, 0, 0)
+    CGTheme:StyleRounded(self, 4)
     CGTheme:RegisterBtn(self)
+    CGTheme:RegisterBorder(self)
 end
 
 local SideColor = function(self)
     if not self.SetBackdrop then Mixin(self, BackdropTemplateMixin) end
-    self:SetBackdrop(Backdrop)
-    self:SetBackdropBorderColor(0, 0, 0)
+    CGTheme:StyleRounded(self, self:GetObjectType() == "EditBox" and 4 or 7)
     CGTheme:RegisterSide(self)
+    CGTheme:RegisterBorder(self)
 end
 
 local function StyleSlickScrollBar(scrollFrame)
@@ -147,25 +140,24 @@ function CrossGambling:DrawMainEvents()
     local isSlick = (theme == "Slick")
     local frameName = isSlick and "CrossGamblingSlick" or "CrossGamblingClassic"
     local frameTemplate = isSlick and "BackdropTemplate" or "InsetFrameTemplate"
-    local mainWidth, mainHeight = isSlick and 230 or 320, isSlick and 200 or 195
+    local mainWidth, mainHeight = isSlick and 248 or 320, isSlick and 218 or 195
+    local controlWidth = isSlick and (mainWidth - 22) / 2 or 150
+    local controlHeight = isSlick and 27 or 28
 
     CrossGamblingUI = CreateFrame("Frame", frameName, UIParent, frameTemplate)
 CrossGamblingUI:SetSize(mainWidth, mainHeight)
 CrossGamblingUI:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 if isSlick then
-    CrossGamblingUI:SetBackdrop(Backdrop)
-    CrossGamblingUI:SetBackdropBorderColor(0, 0, 0)
+    CGTheme:StyleRounded(CrossGamblingUI, 8)
 end
-CrossGamblingUI:SetMovable(true)
-CrossGamblingUI:EnableMouse(true)
-CrossGamblingUI:SetUserPlaced(true)
 CrossGamblingUI:SetResizable(true)
-CrossGamblingUI:RegisterForDrag("LeftButton")
-CrossGamblingUI:SetScript("OnDragStart", CrossGamblingUI.StartMoving)
-CrossGamblingUI:SetScript("OnDragStop", CrossGamblingUI.StopMovingOrSizing)
-CrossGamblingUI:SetClampedToScreen(true)
 self.db.global.scale = self.db.global.scale
 CrossGamblingUI:SetScale(self.db.global.scale)
+Foundry.Window:Attach(CrossGamblingUI, {
+    handle = CrossGamblingUI,
+    geometry = self.db.global.slickPosition,
+    default = {"CENTER", "CENTER", 0, 0},
+})
 CrossGamblingUI:Hide()
 if isSlick then
     CGTheme:RegisterMain(CrossGamblingUI)
@@ -173,14 +165,52 @@ end
 CGTheme:Init()
 
 local MainHeader = CreateFrame("Frame", nil, CrossGamblingUI, frameTemplate)
-MainHeader:SetSize(CrossGamblingUI:GetSize(), 21)
-MainHeader:SetPoint("TOPLEFT", CrossGamblingUI, 0, 0)
+MainHeader:SetSize(isSlick and mainWidth - 8 or mainWidth, isSlick and 24 or 21)
+MainHeader:SetPoint("TOPLEFT", CrossGamblingUI, isSlick and 4 or 0, isSlick and -4 or 0)
 MainHeader:EnableMouse(false)
-if isSlick then ButtonColors(MainHeader) end
+if isSlick then
+    local dragGrip = CreateFrame("Frame", nil, MainHeader)
+    dragGrip:SetSize(40, MainHeader:GetHeight())
+    dragGrip:SetPoint("CENTER", MainHeader, "CENTER", 0, 0)
+    dragGrip:SetFrameLevel(MainHeader:GetFrameLevel() + 1)
+    dragGrip:EnableMouse(true)
+    local startDrag = CrossGamblingUI:GetScript("OnDragStart")
+    local stopDrag = CrossGamblingUI:GetScript("OnDragStop")
+    local draggingHeader = false
+    local function finishDrag()
+        if not draggingHeader then return end
+        draggingHeader = false
+        dragGrip:SetScript("OnUpdate", nil)
+        stopDrag()
+    end
+    dragGrip:SetScript("OnMouseDown", function(frame, button)
+        if button ~= "LeftButton" or draggingHeader then return end
+        draggingHeader = true
+        startDrag()
+        frame:SetScript("OnUpdate", function()
+            if not IsMouseButtonDown("LeftButton") then finishDrag() end
+        end)
+    end)
+    dragGrip:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" then finishDrag() end
+    end)
+    dragGrip:SetScript("OnHide", finishDrag)
+    for i = -1, 1 do
+        local grip = dragGrip:CreateTexture(nil, "ARTWORK")
+        grip:SetSize(3, 3)
+        grip:SetPoint("CENTER", dragGrip, "CENTER", i * 7, 0)
+        CGTheme:RegisterDivider(grip)
+    end
+    local divider = MainHeader:CreateTexture(nil, "ARTWORK")
+    divider:SetPoint("BOTTOMLEFT", MainHeader, "BOTTOMLEFT", 6, -2)
+    divider:SetPoint("BOTTOMRIGHT", MainHeader, "BOTTOMRIGHT", -6, -2)
+    divider:SetHeight(1)
+    CGTheme:RegisterDivider(divider)
+end
 
-local MainMenu = CreateFrame("Frame", nil, CrossGamblingUI, frameTemplate)
-MainMenu:SetSize(CrossGamblingUI:GetSize(), 21)
-MainMenu:SetPoint("TOPLEFT", CrossGamblingUI, 0, 0)
+local MainMenu = CreateFrame("Frame", nil, CrossGamblingUI)
+MainMenu:SetPoint("TOPLEFT", CrossGamblingUI, "TOPLEFT", 0, isSlick and -30 or -21)
+MainMenu:SetPoint("BOTTOMRIGHT", CrossGamblingUI, "BOTTOMRIGHT", 0, isSlick and 23 or 15)
 MainMenu:EnableMouse(false)
 
 local OptionsButton = CreateFrame("Frame", nil, CrossGamblingUI, frameTemplate)
@@ -190,37 +220,40 @@ OptionsButton:EnableMouse(false)
 OptionsButton:Hide()
 
 local CGMainMenu = CreateFrame("Button", nil, MainHeader, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-CGMainMenu:SetSize(isSlick and 63 or 100, 21)
-CGMainMenu:SetPoint("TOPLEFT", MainHeader, "TOPLEFT", 30, 0)
+CGMainMenu:SetSize(isSlick and 74 or 100, isSlick and 24 or 21)
+CGMainMenu:SetPoint("TOPLEFT", MainHeader, "TOPLEFT", isSlick and 26 or 30, 0)
 CGMainMenu:SetFrameStrata("MEDIUM")
 CGMainMenu:SetText(L["MainWindow_Ledger"])
 CGMainMenu:SetNormalFontObject("GameFontNormal")
 if isSlick then ButtonColors(CGMainMenu) end
-CGMainMenu:SetScript("OnMouseUp", function(self)
+CGMainMenu:SetScript("OnClick", function(self)
     CrossGambling:ShowPaymentLedger()
 end)
 
 local MainFooter = CreateFrame("Button", nil, CrossGamblingUI, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-MainFooter:SetSize(CrossGamblingUI:GetSize(), 15)
-MainFooter:SetPoint("BOTTOMLEFT", CrossGamblingUI, 0, 0)
-MainFooter:SetText("CrossGambling - Jay@Tichondrius")
+MainFooter:SetSize(isSlick and mainWidth - 8 or mainWidth, isSlick and 19 or 15)
+MainFooter:SetPoint("BOTTOMLEFT", CrossGamblingUI, isSlick and 4 or 0, isSlick and 4 or 0)
+MainFooter:SetText("CrossGambling | Jay@Illidan")
 MainFooter:SetNormalFontObject("GameFontNormal")
-if isSlick then ButtonColors(MainFooter) end
+if isSlick then
+    MainFooter:SetText("Cross|cffff8c21Gambling|r | Jay@Illidan")
+    CGTheme:RegisterFont(MainFooter:GetFontString())
+end
 
 local CGOptionsBtn = CreateFrame("Button", nil, MainHeader, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-CGOptionsBtn:SetSize(isSlick and 63 or 100, 21)
-CGOptionsBtn:SetPoint("TOPRIGHT", MainHeader, "TOPRIGHT", isSlick and -30 or -25, 0)
+CGOptionsBtn:SetSize(isSlick and 74 or 100, isSlick and 24 or 21)
+CGOptionsBtn:SetPoint("TOPRIGHT", MainHeader, "TOPRIGHT", isSlick and -26 or -25, 0)
 CGOptionsBtn:SetFrameStrata("MEDIUM")
 CGOptionsBtn:SetText(L["MainWindow_Options"])
 CGOptionsBtn:SetNormalFontObject("GameFontNormal")
 if isSlick then ButtonColors(CGOptionsBtn) end
-CGOptionsBtn:SetScript("OnMouseUp", function(self)
+CGOptionsBtn:SetScript("OnClick", function(self)
     CGOptions:Toggle()
 end)
 
 local GCchatMethod = CreateFrame("Button", nil, MainMenu, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-GCchatMethod:SetSize(isSlick and 105 or 150, isSlick and 30 or 28)
-GCchatMethod:SetPoint("TOPLEFT", MainHeader, "BOTTOMLEFT", 5, -2)
+GCchatMethod:SetSize(controlWidth, controlHeight)
+GCchatMethod:SetPoint("TOPLEFT", MainHeader, "BOTTOMLEFT", isSlick and 4 or 5, isSlick and -9 or -2)
 GCchatMethod.channel = self.game.chatMethod
 GCchatMethod:SetText(self:GetChannelDisplayName(GCchatMethod.channel))
 GCchatMethod:SetNormalFontObject("GameFontNormal")
@@ -246,8 +279,8 @@ GCchatMethod:SetScript("OnClick", function()
 end)
 
 local CGGameMode = CreateFrame("Button", nil, MainMenu, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-CGGameMode:SetSize(isSlick and 105 or 150, isSlick and 30 or 28)
-CGGameMode:SetPoint("TOPRIGHT", MainHeader, "BOTTOMRIGHT", -4, -2)
+CGGameMode:SetSize(controlWidth, controlHeight)
+CGGameMode:SetPoint("TOPRIGHT", MainHeader, "BOTTOMRIGHT", -4, isSlick and -9 or -2)
 CGGameMode.mode = self.game.mode
 CGGameMode:SetText(self:GetModeDisplayName(CGGameMode.mode))
 CGGameMode:SetNormalFontObject("GameFontNormal")
@@ -278,14 +311,18 @@ CGGameMode:SetScript("OnClick", function()
 end)
 self:AttachGameModeTooltip(CGGameMode)
 
-local CGEditBox = CreateFrame("EditBox", nil, MainMenu, "InputBoxTemplate")
-CGEditBox:SetPoint("TOPLEFT",  GCchatMethod, "BOTTOMLEFT",  0, -2)
-CGEditBox:SetPoint("TOPRIGHT", CGGameMode,   "BOTTOMRIGHT", 0, -2)
+local CGEditBox = CreateFrame("EditBox", nil, MainMenu, isSlick and "BackdropTemplate" or "InputBoxTemplate")
+CGEditBox:SetPoint("TOPLEFT",  GCchatMethod, "BOTTOMLEFT",  0, isSlick and -6 or -2)
+CGEditBox:SetPoint("TOPRIGHT", CGGameMode,   "BOTTOMRIGHT", 0, isSlick and -6 or -2)
 CGEditBox:SetHeight(22)
 CGEditBox:SetAutoFocus(false)
 CGEditBox:SetTextInsets(10, 10, 5, 5)
 CGEditBox:SetMaxLetters(self:IsForeverClient() and 7 or 6)
 CGEditBox:SetJustifyH("CENTER")
+if isSlick then
+    SideColor(CGEditBox)
+    CGTheme:RegisterFont(CGEditBox)
+end
 CGEditBox:SetText(tostring(self:GetConfiguredWagerAmount()))
 self.wagerInput = CGEditBox
 self:AttachWagerCurrency(CGEditBox, MainMenu, CGGameMode, isSlick and ButtonColors or nil)
@@ -308,8 +345,12 @@ local CGStartRoll
 local CGEnter
 
 local CGAcceptOnes = CreateFrame("Button", nil, MainMenu, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-CGAcceptOnes:SetSize(isSlick and 105 or 150, isSlick and 30 or 28)
-CGAcceptOnes:SetPoint("TOPLEFT", GCchatMethod, "BOTTOMLEFT", -0, -25)
+CGAcceptOnes:SetSize(controlWidth, controlHeight)
+if isSlick then
+    CGAcceptOnes:SetPoint("TOPLEFT", CGEditBox, "BOTTOMLEFT", 0, -6)
+else
+    CGAcceptOnes:SetPoint("TOPLEFT", GCchatMethod, "BOTTOMLEFT", 0, -25)
+end
 CGAcceptOnes:SetText(L["MainWindow_NewGame"])
 CGAcceptOnes:SetNormalFontObject("GameFontNormal")
 if isSlick then
@@ -382,8 +423,8 @@ end)
 
 
 CGLastCall = CreateFrame("Button", nil, MainMenu, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-CGLastCall:SetSize(isSlick and 105 or 150, isSlick and 30 or 28)
-CGLastCall:SetPoint("TOPLEFT", CGAcceptOnes, "BOTTOMLEFT", -0, -3)
+CGLastCall:SetSize(controlWidth, controlHeight)
+CGLastCall:SetPoint("TOPLEFT", CGAcceptOnes, "BOTTOMLEFT", 0, isSlick and -5 or -3)
 CGLastCall:SetText(L["MainWindow_LastCall"])
 CGLastCall:SetNormalFontObject("GameFontNormal")
 if isSlick then
@@ -406,8 +447,8 @@ CGLastCall:SetScript("OnClick", function()
 end)
 
 CGStartRoll = CreateFrame("Button", nil, MainMenu, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-CGStartRoll:SetSize(isSlick and 105 or 150, isSlick and 30 or 28)
-CGStartRoll:SetPoint("TOPLEFT", CGLastCall, "BOTTOMLEFT", -0, -3)
+CGStartRoll:SetSize(controlWidth, controlHeight)
+CGStartRoll:SetPoint("TOPLEFT", CGLastCall, "BOTTOMLEFT", 0, isSlick and -5 or -3)
 CGStartRoll:SetText(L["MainWindow_StartRolling"])
 CGStartRoll:SetNormalFontObject("GameFontNormal")
 if isSlick then
@@ -433,8 +474,12 @@ CGStartRoll:SetScript("OnClick", function()
 end)
 
 CGEnter = CreateFrame("Button", nil, MainMenu, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-CGEnter:SetSize(isSlick and 105 or 150, isSlick and 30 or 28)
-CGEnter:SetPoint("TOPLEFT", CGGameMode, "BOTTOMLEFT", -0, -25)
+CGEnter:SetSize(controlWidth, controlHeight)
+if isSlick then
+    CGEnter:SetPoint("TOPLEFT", CGAcceptOnes, "TOPRIGHT", 6, 0)
+else
+    CGEnter:SetPoint("TOPLEFT", CGGameMode, "BOTTOMLEFT", 0, -25)
+end
 CGEnter:SetText(L["MainWindow_Join"])
 CGEnter:SetNormalFontObject("GameFontNormal")
 if isSlick then
@@ -470,8 +515,8 @@ CGEnter:SetScript("OnClick", function()
 end)
 
 local CGRollMe = CreateFrame("Button", nil, MainMenu, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-CGRollMe:SetSize(isSlick and 105 or 150, isSlick and 30 or 28)
-CGRollMe:SetPoint("TOPLEFT", CGEnter, "BOTTOMLEFT", -0, -3)
+CGRollMe:SetSize(controlWidth, controlHeight)
+CGRollMe:SetPoint("TOPLEFT", CGEnter, "BOTTOMLEFT", 0, isSlick and -5 or -3)
 CGRollMe:SetText(L["MainWindow_RollMe"])
 CGRollMe:SetNormalFontObject("GameFontNormal")
 if isSlick then
@@ -494,8 +539,8 @@ CGRollMe:SetScript("OnClick", function()
 end)
 
 local CGCloseGame = CreateFrame("Button", nil, MainMenu, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
-CGCloseGame:SetSize(isSlick and 105 or 150, isSlick and 30 or 28)
-CGCloseGame:SetPoint("TOPLEFT", CGRollMe, "BOTTOMLEFT", -0, -3)
+CGCloseGame:SetSize(controlWidth, controlHeight)
+CGCloseGame:SetPoint("TOPLEFT", CGRollMe, "BOTTOMLEFT", 0, isSlick and -5 or -3)
 CGCloseGame:SetText(L["Common_Close"])
 CGCloseGame:SetNormalFontObject("GameFontNormal")
 if isSlick then
@@ -513,9 +558,10 @@ if isSlick then
         highlight:Hide()
     end)
 end
-CGCloseGame:SetScript("OnClick", function()
-  CrossGamblingUI:Hide()
-end)
+local closeTarget = CrossGamblingUI
+CGCloseGame:EnableMouse(true)
+CGCloseGame:RegisterForClicks("LeftButtonUp")
+CGCloseGame:SetScript("OnClick", function() closeTarget:Hide() end)
 
 
 
@@ -536,7 +582,7 @@ auditFrame:Hide()
 local function AnchorAuditFrame()
     if auditFrame.auditRestoreLayout then return end
     auditFrame:ClearAllPoints()
-    auditFrame:SetPoint("TOP", CrossGamblingUI, "BOTTOM", 0, -12)
+    auditFrame:SetPoint("TOP", CrossGamblingUI, "BOTTOM", 0, -30)
 end
 
 AnchorAuditFrame()
@@ -822,113 +868,82 @@ local cgRightMenu = CGChat:BuildChatPanel(
 
 local cgChatToggle = CGChat:BuildToggleButton(
     MainHeader,
+    cgRightMenu,
     ButtonColors,
     self.game
 )
 
 local CGRightMenu = cgRightMenu
+local scaleBar = CreateFrame("Frame", nil, CrossGamblingUI, "BackdropTemplate")
+scaleBar:SetPoint("TOPLEFT", CrossGamblingUI, "BOTTOMLEFT", 4, 0)
+scaleBar:SetPoint("TOPRIGHT", CrossGamblingUI, "BOTTOMRIGHT", -4, 0)
+scaleBar:SetHeight(18)
+SideColor(scaleBar)
 
-local valuescale = function(val,valStep)
-		 	self.db.global.scalevalue = val
-    return floor(val/valStep)*valStep
-  end
+local scaleLabel = scaleBar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+scaleLabel:SetPoint("RIGHT", scaleBar, "RIGHT", -7, 0)
+CGTheme:RegisterFont(scaleLabel)
 
-	local CreateBasicSlider = function(parent, name, title, minVal, maxVal, valStep)
-	local slider = CreateFrame("Slider", name, CrossGamblingUI, "OptionsSliderTemplate")
-	slider:SetSize(CrossGamblingUI:GetSize(), 21)
-	slider:SetPoint("BOTTOM", CrossGamblingUI, "BOTTOM", 0, -20)
-    local editbox = CreateFrame("EditBox", "$parentEditBox", slider, "InputBoxTemplate")
-    slider:SetMinMaxValues(100, 250)
-	self.db.global.scalevalue = self.db.global.scalevalue
-	slider:SetValue(self.db.global.scalevalue)
-    slider:SetValueStep(valStep)
-	slider:SetFrameStrata("LOW")
-    slider.text = _G[name.."Text"]
-    slider.text:SetText(title)
-    slider.textLow = _G[name.."Low"]
-    slider.textHigh = _G[name.."High"]
-    slider.textLow:SetText("")
-    slider.textHigh:SetText("")
-    slider.textLow:SetTextColor(0,0,0)
-    slider.textHigh:SetTextColor(0.4,0.4,0.4)
-    editbox:ClearAllPoints()
-    editbox:SetPoint("LEFT", slider, "RIGHT", 10, 0)
-    editbox:SetText(tostring(slider:GetValue()))
-    editbox:SetAutoFocus(false)
-	
-    slider:SetScript("OnValueChanged", function(self,value)
-      self.editbox:SetText(tostring(valuescale(value, valStep)))
-    end)
-    slider.editbox = editbox
-    return slider
-  end
-  
- 
-    local slider = CreateBasicSlider(CrossGamblingUI, "CGSlider", "", 0, 1, 0.001)
+local scaleSlider = CreateFrame("Slider", nil, scaleBar)
+scaleSlider:SetPoint("LEFT", scaleBar, "LEFT", 8, 0)
+scaleSlider:SetPoint("RIGHT", scaleBar, "RIGHT", -47, 0)
+scaleSlider:SetHeight(14)
+scaleSlider:SetOrientation("HORIZONTAL")
+scaleSlider:EnableMouse(true)
+local scaleTrack = scaleSlider:CreateTexture(nil, "BACKGROUND")
+scaleTrack:SetPoint("LEFT", scaleSlider, "LEFT", 3, 0)
+scaleTrack:SetPoint("RIGHT", scaleSlider, "RIGHT", -3, 0)
+scaleTrack:SetHeight(2)
+CGTheme:RegisterDivider(scaleTrack)
+local scaleThumb = scaleSlider:CreateTexture(nil, "ARTWORK")
+scaleThumb:SetSize(9, 12)
+CGTheme:RegisterDivider(scaleThumb)
+scaleSlider:SetThumbTexture(scaleThumb)
+scaleSlider:SetMinMaxValues(100, 250)
+scaleSlider:SetValueStep(1)
+scaleSlider:SetObeyStepOnDrag(true)
+local scalePercent = math.max(100, math.min(250, math.floor((tonumber(self.db.global.scale) or 1) * 100 + 0.5)))
+scaleSlider:SetValue(scalePercent)
+scaleLabel:SetText(scalePercent .. "%")
+scaleSlider:SetScript("OnValueChanged", function(_, value)
+    scaleLabel:SetText(math.floor(value + 0.5) .. "%")
+end)
+scaleSlider:SetScript("OnMouseUp", function(control)
+    local value = math.floor(control:GetValue() + 0.5)
+    self.db.global.scalevalue = value
+    self.db.global.scale = value / 100
+    CrossGamblingUI:SetScale(self.db.global.scale)
+end)
 
-	local function CrossScale()
-		self.db.global.scale = slider:GetValue()/100
-		CrossGamblingUI:SetScale(self.db.global.scale)
-	end
-
-    slider:HookScript("OnMouseUp", function(self,value)
-	  CrossScale()
-    end)
-	
 local CGLeftMenu = CreateFrame("Frame", "CGLeftMenu", CrossGamblingUI, "BackdropTemplate")
-CGLeftMenu:SetPoint("TOPLEFT", CrossGamblingUI, "TOPLEFT", -300, -20)
-CGLeftMenu:SetSize(300, 180)
+CGLeftMenu:SetPoint("TOPRIGHT", CrossGamblingUI, "TOPLEFT", -5, 0)
+CGLeftMenu:SetSize(300, mainHeight)
 SideColor(CGLeftMenu)
 CGLeftMenu:Show()
 
-local function onUpdate(self, elapsed)
-    local mainX, mainY = CrossGamblingUI:GetCenter()
-    local leftX, leftY = CGLeftMenu:GetCenter()
-    local distance = math.sqrt((mainX - leftX)^2 + (mainY - leftY)^2)
-    if distance < 260 then
-        CGLeftMenu:ClearAllPoints()
-        CGLeftMenu:SetPoint("TOPLEFT", CrossGamblingUI, "TOPLEFT", -300, -20)
-        CGLeftMenu:SetScript("OnUpdate", nil)
-    end
-end
-
-CGLeftMenu:SetMovable(true)
-CGLeftMenu:EnableMouse(true)
-CGLeftMenu:SetUserPlaced(true)
-CGLeftMenu:SetClampedToScreen(true)
+self:EnableSidePanelDrag(CGLeftMenu, CrossGamblingUI, "LEFT", 5, 0)
 CGLeftMenu:Hide()
 
-CGLeftMenu:SetScript("OnMouseDown", function(self, button)
-    if button == "LeftButton" and not self.isMoving then
-        self:StartMoving()
-        self.isMoving = true
-        self:SetScript("OnUpdate", onUpdate)
-    end
-end)
-CGLeftMenu:SetScript("OnMouseUp", function(self, button)
-    if button == "LeftButton" and self.isMoving then
-        self:StopMovingOrSizing()
-        self.isMoving = false
-        self:SetScript("OnUpdate", onUpdate)
-    end
-end)
-
-local CGLeftMenuHeader = CreateFrame("Button", nil, CGLeftMenu,  "BackdropTemplate")
-CGLeftMenuHeader:SetSize(CGLeftMenu:GetSize(), 21) 
-CGLeftMenuHeader:SetPoint("TOPLEFT", CGLeftMenu, "TOPLEFT", 0, 20)
-CGLeftMenuHeader:SetFrameLevel(15)
-CGLeftMenuHeader:SetText(L["MainWindow_RollTracker"])
-CGLeftMenuHeader:SetNormalFontObject("GameFontNormal")
-ButtonColors(CGLeftMenuHeader)
+local boardHeader, CGLeftMenuHeader = CGTheme:CreateHeader(CGLeftMenu, L["GameBoard_GameBoard2"])
+local boardContext = boardHeader:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+boardContext:SetPoint("RIGHT", boardHeader, "RIGHT", 0, 0)
+boardContext:SetWidth(130)
+boardContext:SetJustifyH("RIGHT")
+boardContext:SetWordWrap(false)
+CGLeftMenuHeader:ClearAllPoints()
+CGLeftMenuHeader:SetPoint("LEFT", boardHeader, "LEFT", 0, 0)
+CGLeftMenuHeader:SetPoint("RIGHT", boardContext, "LEFT", -8, 0)
+CGTheme:RegisterFont(boardContext)
 
 local CGMenuToggle = CreateFrame("Button", nil, MainHeader,  "BackdropTemplate")
-CGMenuToggle:SetSize(20, 21) 
+CGMenuToggle:SetSize(22, MainHeader:GetHeight())
 CGMenuToggle:SetPoint("TOPLEFT", MainHeader, "TOPLEFT", 0, 0)
-CGMenuToggle:SetFrameLevel(15)
+CGMenuToggle:SetFrameLevel(MainHeader:GetFrameLevel() + 3)
 CGMenuToggle:SetText("<")
 CGMenuToggle:SetNormalFontObject("GameFontNormal")
 ButtonColors(CGMenuToggle)
-CGMenuToggle:SetScript("OnMouseDown", function(self)
+CGMenuToggle:RegisterForClicks("LeftButtonUp")
+CGMenuToggle:SetScript("OnClick", function(self)
    if CGLeftMenu:IsShown() then
 		CGLeftMenu:Hide()
 		CGMenuToggle:SetText("<")
@@ -940,10 +955,13 @@ end)
 
 CrossGamblingGameBoard:Create(CrossGambling, CGLeftMenu, {
     header = CGLeftMenuHeader,
+    headerContext = boardContext,
     width = 300,
-    height = 220,
+    height = mainHeight,
+    headerHeight = 28,
     rowHeight = 27,
-    styleRow = ButtonColors,
+    modernList = true,
+    styleRow = function(row) CGTheme:RegisterBorder(row) end,
     styleScrollBar = StyleSlickScrollBar,
 })
 

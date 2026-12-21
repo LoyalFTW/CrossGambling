@@ -69,9 +69,9 @@ MainHeader:SetSize(CrossGamblingUI:GetSize(), 21)
 MainHeader:SetPoint("TOPLEFT", CrossGamblingUI, 0, 0)
 MainHeader:EnableMouse(false)
 
-local MainMenu = CreateFrame("Frame", nil, CrossGamblingUI, "InsetFrameTemplate")
-MainMenu:SetSize(CrossGamblingUI:GetSize(), 21)
-MainMenu:SetPoint("TOPLEFT", CrossGamblingUI, 0, 0)
+local MainMenu = CreateFrame("Frame", nil, CrossGamblingUI)
+MainMenu:SetPoint("TOPLEFT", CrossGamblingUI, "TOPLEFT", 0, -21)
+MainMenu:SetPoint("BOTTOMRIGHT", CrossGamblingUI, "BOTTOMRIGHT", 0, 15)
 MainMenu:EnableMouse(false)
 
 local OptionsButton = CreateFrame("Frame", nil, CrossGamblingUI, "InsetFrameTemplate")
@@ -86,7 +86,7 @@ CGMainMenu:SetPoint("TOPLEFT", MainHeader, "TOPLEFT", 30, 0)
 CGMainMenu:SetFrameStrata("MEDIUM")
 CGMainMenu:SetText(L["MainWindow_Ledger"])
 CGMainMenu:SetNormalFontObject("GameFontNormal")
-CGMainMenu:SetScript("OnMouseUp", function(self)
+CGMainMenu:SetScript("OnClick", function(self)
     CrossGambling:ShowPaymentLedger()
 	if OptionsButton:IsShown() then
 		OptionsButton:Hide()
@@ -98,7 +98,7 @@ end)
 local MainFooter = CreateFrame("Button", nil, CrossGamblingUI, "InsetFrameTemplate")
 MainFooter:SetSize(CrossGamblingUI:GetSize(), 15)
 MainFooter:SetPoint("BOTTOMLEFT", CrossGamblingUI, 0, 0)
-MainFooter:SetText("CrossGambling - Jay@Tichondrius")
+MainFooter:SetText("CrossGambling | Jay@Illidan")
 MainFooter:SetNormalFontObject("GameFontNormal")
 
 local CGOptionsBtn = CreateFrame("Button", nil, MainHeader, "UIPanelButtonTemplate")
@@ -107,7 +107,7 @@ CGOptionsBtn:SetPoint("TOPRIGHT", MainHeader, "TOPRIGHT", -25, 0)
 CGOptionsBtn:SetFrameStrata("MEDIUM")
 CGOptionsBtn:SetText(L["MainWindow_Options"])
 CGOptionsBtn:SetNormalFontObject("GameFontNormal")
-CGOptionsBtn:SetScript("OnMouseUp", function(self)
+CGOptionsBtn:SetScript("OnClick", function(self)
     CGOptions:Toggle()
 end)
 
@@ -272,9 +272,10 @@ CGCloseGame:SetSize(150, 28)
 CGCloseGame:SetPoint("TOPLEFT", CGRollMe, "BOTTOMLEFT", -0, -3)
 CGCloseGame:SetText(L["Common_Close"])
 CGCloseGame:SetNormalFontObject("GameFontNormal")
-CGCloseGame:SetScript("OnClick", function()
-  CrossGamblingUI:Hide()
-end)
+local closeTarget = CrossGamblingUI
+CGCloseGame:EnableMouse(true)
+CGCloseGame:RegisterForClicks("LeftButtonUp")
+CGCloseGame:SetScript("OnClick", function() closeTarget:Hide() end)
 
 
 
@@ -409,36 +410,7 @@ CGRightMenu:SetPoint("TOPLEFT", CrossGamblingUI, "TOPRIGHT", 0, 0)
 CGRightMenu:SetSize(220, 150)
 CGRightMenu:Hide()
 
-local function onUpdate(self,elapsed)
-    local mainX, mainY = CrossGamblingUI:GetCenter()
-    local leftX, leftY = CGRightMenu:GetCenter()
-    local distance = math.sqrt((mainX - leftX)^2 + (mainY - leftY)^2)
-    if distance < 260 then
-        CGRightMenu:ClearAllPoints()
-        CGRightMenu:SetPoint("TOPLEFT", CrossGamblingUI, "TOPRIGHT", 0, 0)
-        CGRightMenu:SetScript("OnUpdate", nil)
-    end
-end
-
-CGRightMenu:SetMovable(true)
-CGRightMenu:EnableMouse(true)
-CGRightMenu:SetUserPlaced(true)
-CGRightMenu:SetClampedToScreen(true)
-
-CGRightMenu:SetScript("OnMouseDown", function(self, button)
-    if button == "LeftButton" and not self.isMoving then
-        self:StartMoving()
-        self.isMoving = true
-        self:SetScript("OnUpdate", onUpdate)
-    end
-end)
-CGRightMenu:SetScript("OnMouseUp", function(self, button)
-    if button == "LeftButton" and self.isMoving then
-        self:StopMovingOrSizing()
-        self.isMoving = false
-        self:SetScript("OnUpdate", onUpdate)
-    end
-end)
+self:EnableSidePanelDrag(CGRightMenu, CrossGamblingUI, "RIGHT", 0, 0)
 
 CGRightMenu.TextField = CreateFrame("ScrollingMessageFrame", nil, CGRightMenu)
 CGRightMenu.TextField:SetPoint("TOPLEFT",     CGRightMenu, "TOPLEFT",  4, -4)
@@ -490,19 +462,22 @@ CGChatBox:SetScript("OnEnterPressed", OnChatSubmit)
 local CGChatToggle = CreateFrame("Button", nil, MainHeader, "UIPanelButtonTemplate")
 CGChatToggle:SetSize(20, 21) 
 CGChatToggle:SetPoint("TOPRIGHT", MainHeader, "TOPRIGHT", 0, 0)
+CGChatToggle:SetFrameLevel(MainHeader:GetFrameLevel() + 3)
 CGChatToggle:SetText(">")
 CGChatToggle:SetNormalFontObject("GameFontNormal")
-CGChatToggle:SetScript("OnMouseDown", function()
-   if CGRightMenu:IsShown() then
-		CGRightMenu:Hide()
-		CGChatToggle:SetText(">")
-		self.game.chatframeOption = true
-	else
-		CGRightMenu:Show()
-		CGChatToggle:SetText("<")
-		self.game.chatframeOption = false
-	end
+local function RefreshChatToggle()
+    local shown = CGRightMenu:IsShown()
+    CGChatToggle:SetText(shown and "<" or ">")
+    self.game.chatframeOption = not shown
+end
+CGChatToggle:RegisterForClicks("LeftButtonUp")
+CGChatToggle:SetScript("OnClick", function()
+    CGRightMenu:SetShown(not CGRightMenu:IsShown())
+    RefreshChatToggle()
 end)
+CGRightMenu:HookScript("OnShow", RefreshChatToggle)
+CGRightMenu:HookScript("OnHide", RefreshChatToggle)
+RefreshChatToggle()
 
 local valuescale = function(val,valStep)
 		 	self.db.global.scalevalue = val
@@ -556,36 +531,7 @@ CGLeftMenu:SetPoint("TOPLEFT", CrossGamblingUI, "TOPLEFT", -300, -20)
 CGLeftMenu:SetSize(300, 180)
 CGLeftMenu:Hide()
 
-local function onUpdate(self,elapsed)
-    local mainX, mainY = CrossGamblingUI:GetCenter()
-    local leftX, leftY = CGLeftMenu:GetCenter()
-    local distance = math.sqrt((mainX - leftX)^2 + (mainY - leftY)^2)
-    if distance < 300 then
-        CGLeftMenu:ClearAllPoints()
-        CGLeftMenu:SetPoint("TOPLEFT", CrossGamblingUI, "TOPLEFT", -300, -20)
-        CGLeftMenu:SetScript("OnUpdate", nil)
-    end
-end
-
-CGLeftMenu:SetMovable(true)
-CGLeftMenu:EnableMouse(true)
-CGLeftMenu:SetUserPlaced(true)
-CGLeftMenu:SetClampedToScreen(true)
-
-CGLeftMenu:SetScript("OnMouseDown", function(self, button)
-    if button == "LeftButton" and not self.isMoving then
-        self:StartMoving()
-        self.isMoving = true
-        self:SetScript("OnUpdate", onUpdate)
-    end
-end)
-CGLeftMenu:SetScript("OnMouseUp", function(self, button)
-    if button == "LeftButton" and self.isMoving then
-        self:StopMovingOrSizing()
-        self.isMoving = false
-        self:SetScript("OnUpdate", onUpdate)
-    end
-end)
+self:EnableSidePanelDrag(CGLeftMenu, CrossGamblingUI, "LEFT", 0, -20)
 
 local CGLeftMenuHeader = CreateFrame("Button", nil, CGLeftMenu, "UIPanelButtonTemplate")
 CGLeftMenuHeader:SetSize(CGLeftMenu:GetSize(), 21) 
@@ -597,10 +543,12 @@ CGLeftMenuHeader:SetNormalFontObject("GameFontNormal")
 local CGMenuToggle = CreateFrame("Button", nil, MainHeader,  "UIPanelButtonTemplate")
 CGMenuToggle:SetSize(20, 21) 
 CGMenuToggle:SetPoint("TOPLEFT", MainHeader, "TOPLEFT", 0, 0)
-CGMenuToggle:SetFrameLevel(15)
+CGMenuToggle:SetFrameLevel(MainHeader:GetFrameLevel() + 3)
 CGMenuToggle:SetText("<")
 CGMenuToggle:SetNormalFontObject("GameFontNormal")
-CGMenuToggle:SetScript("OnMouseDown", function(self)
+CGMenuToggle:EnableMouse(true)
+CGMenuToggle:RegisterForClicks("LeftButtonUp")
+CGMenuToggle:SetScript("OnClick", function(self)
    if CGLeftMenu:IsShown() then
 		CGLeftMenu:Hide()
 		CGMenuToggle:SetText("<")

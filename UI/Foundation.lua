@@ -1,11 +1,113 @@
 local _, ns = ...
 local L = ns.L
 local CrossGambling = ns.CG
+local Foundry = _G.Foundry_1_0
 
 local uiThemes = {
     "Classic",
     "Slick"
 }
+
+local themePreviews = {
+    Classic = "Interface\\AddOns\\CrossGambling\\Media\\ClassicTheme.tga",
+    Slick = "Interface\\AddOns\\CrossGambling\\Media\\SlickTheme.tga",
+}
+
+function CrossGambling:GetThemePreview(theme)
+    return themePreviews[theme] or themePreviews.Slick
+end
+
+local function StylePickerFrame(frame, radius, fill, border)
+    CGTheme:StyleRounded(frame, radius)
+    CGTheme:SetFill(frame, fill.r, fill.g, fill.b)
+    CGTheme:SetBorder(frame, border.r, border.g, border.b)
+end
+
+local function PickerText(parent, fontSize, label)
+    local color = ns.slickColorDefaults.fontColor
+    local fontString = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fontString:SetFont(CGTheme:GetFontPath(), fontSize, CGTheme:GetFontFlags())
+    fontString:SetTextColor(color.r, color.g, color.b)
+    fontString:SetText(label)
+    return fontString
+end
+
+function CrossGambling:CreateThemeChoices(parent, width, height, previewSize, top, inset)
+    local colors = ns.slickColorDefaults
+    local selector = {cards = {}}
+
+    function selector:SelectTheme(theme)
+        self.selectedTheme = self.cards[theme] and theme or "Slick"
+        for name, card in pairs(self.cards) do
+            local selected = name == self.selectedTheme
+            CGTheme:SetBorder(card, selected and 0.74 or colors.borderColor.r, selected and 0.77 or colors.borderColor.g, selected and 0.81 or colors.borderColor.b)
+            CGTheme:SetFill(card, selected and 0.13 or colors.sideColor.r, selected and 0.14 or colors.sideColor.g, selected and 0.16 or colors.sideColor.b)
+            card.title:SetTextColor(selected and 1 or 0.76, selected and 1 or 0.78, selected and 1 or 0.81)
+        end
+    end
+
+    local function themeCard(theme, label, anchor, offset)
+        local card = CreateFrame("Button", nil, parent, "BackdropTemplate")
+        card:SetSize(width, height)
+        card:EnableMouse(true)
+        card:RegisterForClicks("LeftButtonUp")
+        card:SetPoint(anchor, parent, anchor, offset, top)
+        StylePickerFrame(card, 7, colors.sideColor, colors.borderColor)
+        local title = PickerText(card, width >= 240 and 16 or 14, label)
+        title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -12)
+        local preview = card:CreateTexture(nil, "ARTWORK")
+        preview:SetSize(previewSize, previewSize)
+        preview:SetPoint("CENTER", card, "CENTER", 0, -10)
+        preview:SetTexture(self:GetThemePreview(theme))
+        card.title = title
+        selector.cards[theme] = card
+        card:SetScript("OnClick", function() selector:SelectTheme(theme) end)
+    end
+
+    themeCard("Classic", L["Mode_Classic"], "TOPLEFT", inset)
+    themeCard("Slick", L["Theme_Slick"], "TOPRIGHT", -inset)
+    selector:SelectTheme(self.db.global.theme)
+    return selector
+end
+
+function CrossGambling:EnableSidePanelDrag(panel, parent, side, gap, yOffset)
+    local left = side == "LEFT"
+    local function snap()
+        local edge = left and panel:GetRight() or panel:GetLeft()
+        local expectedEdge = left and parent:GetLeft() or parent:GetRight()
+        local top, parentTop = panel:GetTop(), parent:GetTop()
+        if edge and expectedEdge and top and parentTop
+            and math.abs(edge - expectedEdge - (left and -gap or gap)) <= 20
+            and math.abs(top - parentTop - yOffset) <= 20 then
+            panel:ClearAllPoints()
+            panel:SetPoint(left and "TOPRIGHT" or "TOPLEFT", parent, left and "TOPLEFT" or "TOPRIGHT", left and -gap or gap, yOffset)
+        end
+    end
+    local function stop()
+        if not panel.isMoving then return end
+        panel:StopMovingOrSizing()
+        panel.isMoving = false
+        panel:SetScript("OnUpdate", nil)
+        snap()
+    end
+    panel:SetMovable(true)
+    panel:EnableMouse(true)
+    panel:SetUserPlaced(true)
+    panel:SetClampedToScreen(true)
+    panel:SetScript("OnMouseDown", function(frame, button)
+        if button == "LeftButton" and not frame.isMoving and not frame.isSizing then
+            frame:StartMoving()
+            frame.isMoving = true
+            frame:SetScript("OnUpdate", function()
+                if not IsMouseButtonDown("LeftButton") then stop() end
+            end)
+        end
+    end)
+    panel:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" then stop() end
+    end)
+    panel:HookScript("OnHide", stop)
+end
 
 function CrossGambling:AttachWagerCurrency(input, parent, rightAnchor, styleButton)
     if not self:IsForeverClient() then return end
@@ -17,7 +119,7 @@ function CrossGambling:AttachWagerCurrency(input, parent, rightAnchor, styleButt
     }
     local currencyButton = CreateFrame("Button", nil, parent, styleButton and "BackdropTemplate" or "UIPanelButtonTemplate")
     currencyButton:SetSize(80, 18)
-    currencyButton:SetPoint("TOPRIGHT", rightAnchor, "BOTTOMRIGHT", 0, -4)
+    currencyButton:SetPoint("TOPRIGHT", rightAnchor, "BOTTOMRIGHT", 0, styleButton and -8 or -4)
     currencyButton:SetNormalFontObject("GameFontNormalSmall")
     currencyButton:SetDisabledFontObject("GameFontDisableSmall")
     if styleButton then styleButton(currencyButton) end
@@ -98,92 +200,64 @@ function CrossGambling:ShowThemePicker()
         return
     end
 
-    local picker = CreateFrame("Frame", "CrossGamblingThemePicker", UIParent, "BasicFrameTemplateWithInset")
-    picker:SetSize(1000, 320)
-    picker:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    picker:SetMovable(true)
-    picker:EnableMouse(true)
-    picker:SetUserPlaced(true)
-    picker:SetClampedToScreen(true)
-    picker:RegisterForDrag("LeftButton")
-    picker:SetScript("OnDragStart", picker.StartMoving)
-    picker:SetScript("OnDragStop", picker.StopMovingOrSizing)
-    self.themePickerFrame = picker
-
-    local header = picker:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    header:SetPoint("TOP", picker, "TOP", 0, -2)
-    header:SetText("CrossGambling")
-
-    local subtext = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    subtext:SetPoint("TOP", picker, "TOP", 0, -50)
-    subtext:SetText(L["Theme_ChooseBetweenClassicOrSlickStyleClick"])
-
-    local pickerSelected = "Slick"
-
-    local classicThumb = picker:CreateTexture(nil, "ARTWORK")
-    classicThumb:SetPoint("BOTTOMLEFT", picker, "BOTTOMLEFT", 0, 10)
-    classicThumb:SetTexture("Interface\\AddOns\\CrossGambling\\media\\ClassicTheme.tga")
-
-    local slickThumb = picker:CreateTexture(nil, "ARTWORK")
-    slickThumb:SetPoint("BOTTOMRIGHT", picker, "BOTTOMRIGHT", 0, 10)
-    slickThumb:SetTexture("Interface\\AddOns\\CrossGambling\\media\\NewTheme.tga")
-    slickThumb:SetSize(608, 280)
-
-    local function makeRadioBtn(parent, label, x, y)
-        local btn = CreateFrame("CheckButton", nil, parent)
-        btn:SetSize(26, 26)
-        btn:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", x, y)
-        btn:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up")
-        btn:SetPushedTexture("Interface\\Buttons\\UI-CheckBox-Down")
-        btn:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
-        btn:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
-        local lbl = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        lbl:SetPoint("LEFT", btn, "RIGHT", 4, 0)
-        lbl:SetText(label)
+    local colors = ns.slickColorDefaults
+    local function button(parent, label, width, height)
+        local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
+        btn:SetSize(width, height)
+        btn:EnableMouse(true)
+        btn:RegisterForClicks("LeftButtonUp")
+        StylePickerFrame(btn, 5, colors.buttonColor, colors.borderColor)
+        local title = PickerText(btn, 13, label)
+        title:SetPoint("CENTER", btn, "CENTER", 0, 0)
+        btn:SetScript("OnEnter", function(frame)
+            CGTheme:SetFill(frame, colors.buttonColor.r + 0.05, colors.buttonColor.g + 0.05, colors.buttonColor.b + 0.05)
+        end)
+        btn:SetScript("OnLeave", function(frame)
+            CGTheme:SetFill(frame, colors.buttonColor.r, colors.buttonColor.g, colors.buttonColor.b)
+        end)
         return btn
     end
 
-    local oldThemeBtn = makeRadioBtn(picker, L["Theme_OldTheme"], 220, 10)
-    local newThemeBtn = makeRadioBtn(picker, L["Theme_NewTheme"], 620, 10)
-    newThemeBtn:SetChecked(true)
+    local picker = CreateFrame("Frame", "CrossGamblingThemePicker", UIParent, "BackdropTemplate")
+    picker:SetSize(690, 420)
+    picker:SetFrameStrata("DIALOG")
+    StylePickerFrame(picker, 9, colors.frameColor, colors.frameBorderColor)
+    Foundry.Window:Attach(picker, {
+        handle = picker,
+        geometry = self.db.global.themePickerPosition,
+        default = {"CENTER", "CENTER", 0, 0},
+    })
+    self.themePickerFrame = picker
 
-    oldThemeBtn:SetScript("OnClick", function()
-        pickerSelected = "Classic"
-        oldThemeBtn:SetChecked(true)
-        newThemeBtn:SetChecked(false)
-    end)
+    local header = PickerText(picker, 20, "CrossGambling | " .. L["Options_ChooseYourTheme"])
+    header:SetPoint("TOPLEFT", picker, "TOPLEFT", 20, -13)
+    local subtext = PickerText(picker, 12, L["Options_ThemeSwitchesInstantlyNoReloadNeeded"])
+    subtext:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -5)
+    subtext:SetTextColor(0.64, 0.66, 0.70)
 
-    newThemeBtn:SetScript("OnClick", function()
-        pickerSelected = "Slick"
-        newThemeBtn:SetChecked(true)
-        oldThemeBtn:SetChecked(false)
-    end)
+    local selector = self:CreateThemeChoices(picker, 318, 300, 256, -62, 18)
 
     local function confirmChoice(theme)
         self.db.global.themechoice = 0
-        self.db.global.theme = theme
         picker:Hide()
-        self.uiBuilt = true
-        CGTheme:ClearRegistry()
-        if theme == uiThemes[2] then
-            self:DrawMainEvents()
-        else
-            self:DrawMainEvents2()
+        if not self.uiBuilt or self.db.global.theme ~= theme then
+            CGTheme:Switch(theme)
         end
     end
 
-    local confirmBtn = CreateFrame("Button", nil, picker, "UIPanelButtonTemplate")
-    confirmBtn:SetSize(100, 26)
-    confirmBtn:SetPoint("BOTTOM", picker, "BOTTOM", 0, 10)
-    confirmBtn:SetText(L["Theme_Confirm"])
+    local confirmBtn = button(picker, L["Options_ApplyTheme"], 140, 30)
+    confirmBtn:SetPoint("BOTTOMRIGHT", picker, "BOTTOMRIGHT", -18, 14)
     confirmBtn:SetScript("OnClick", function()
-        confirmChoice(pickerSelected)
+        confirmChoice(selector.selectedTheme)
     end)
 
-    picker.CloseButton:SetScript("OnClick", function()
-        confirmChoice("Slick")
+    local closeBtn = button(picker, L["Common_Close"], 96, 30)
+    closeBtn:SetPoint("RIGHT", confirmBtn, "LEFT", -8, 0)
+    closeBtn:SetScript("OnClick", function()
+        if self.db.global.themechoice == 1 then confirmChoice("Slick") else picker:Hide() end
     end)
 
+    picker:SetScript("OnShow", function() selector:SelectTheme(self.db.global.theme) end)
     picker:Show()
 end
 

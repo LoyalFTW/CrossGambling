@@ -10,6 +10,15 @@ local uiThemes = { "Classic", "Slick" }
 local DEFAULT_WAGER = 1000
 local DEFAULT_HOUSE_CUT = 10
 
+ns.slickColorDefaults = {
+    frameColor = {r = 0.075, g = 0.085, b = 0.10},
+    buttonColor = {r = 0.18, g = 0.19, b = 0.21},
+    sideColor = {r = 0.08, g = 0.09, b = 0.105},
+    fontColor = {r = 0.94, g = 0.94, b = 0.95},
+    borderColor = {r = 0.30, g = 0.32, b = 0.35},
+    frameBorderColor = {r = 0.38, g = 0.40, b = 0.43},
+}
+
 local defaults = {
     global = {
         minimap = {
@@ -21,7 +30,7 @@ local defaults = {
         maxWager = 1000000,
         testingMode = false,
         houseCut = DEFAULT_HOUSE_CUT,
-        colors = { frameColor = {r = 0.27, g = 0.27, b = 0.27}, buttonColor = {r = 0.30, g = 0.30, b = 0.30}, sideColor = {r = 0.20, g = 0.20, b = 0.20}, fontColor = {r = 1, g = 0, b = 0} },
+        colors = ns.slickColorDefaults,
         themechoice = 1,
         theme = uiThemes[2],
         stats = {},
@@ -36,6 +45,10 @@ local defaults = {
         altStats = {},
         scale = 1,
         scalevalue = 1,
+        slickPosition = {},
+        themePickerPosition = {},
+        slickChatSize = {width = 220, height = 218},
+        slickNeutralBorderMigrated = false,
         fontvalue = 14,
         bans = {},
         auditLog = {},

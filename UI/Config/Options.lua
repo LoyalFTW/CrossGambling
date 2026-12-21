@@ -7,8 +7,8 @@ CGOptions = {}
 local addonObject = CrossGambling
 local _buildCount = 0
 local OPTION_BACKDROP = {
-    bgFile = "Interface\\AddOns\\CrossGambling\\media\\CG.tga",
-    edgeFile = "Interface\\AddOns\\CrossGambling\\media\\CG.tga",
+    bgFile = "Interface\\Buttons\\WHITE8X8",
+    edgeFile = "Interface\\Buttons\\WHITE8X8",
     tile = false,
     tileSize = 0,
     edgeSize = 1,
@@ -73,8 +73,8 @@ local function StyleSlickButton(btn)
     if not btn then return btn end
 
     EnsureBackdrop(btn)
-    btn:SetBackdrop(OPTION_BACKDROP)
-    btn:SetBackdropBorderColor(0, 0, 0)
+    CGTheme:StyleRounded(btn, 4)
+    CGTheme:RegisterBorder(btn)
 
     local currentText = btn:GetText()
     local fontString = btn:GetFontString()
@@ -119,9 +119,8 @@ local function StyleFrameChrome(frame, isSlick)
 
     EnsureBackdrop(frame)
     if isSlick then
-        frame:SetBackdrop(OPTION_BACKDROP)
-        frame:SetBackdropBorderColor(0, 0, 0)
-        frame:SetBackdropColor(CGTheme._frameColor.r, CGTheme._frameColor.g, CGTheme._frameColor.b)
+        CGTheme:StyleRounded(frame, 8)
+        CGTheme:RegisterBorder(frame, true)
         if CGTheme and CGTheme.RegisterFrame then
             CGTheme:RegisterFrame(frame)
         end
@@ -149,8 +148,8 @@ local function StylePanel(panel, isSlick)
         edgeSize = 1,
     })
     if isSlick then
-        panel:SetBackdropColor(CGTheme._frameColor.r, CGTheme._frameColor.g, CGTheme._frameColor.b)
-        panel:SetBackdropBorderColor(0.18, 0.18, 0.18, 0.9)
+        CGTheme:StyleRounded(panel, 6)
+        CGTheme:RegisterBorder(panel)
         if CGTheme and CGTheme.RegisterFrame then
             CGTheme:RegisterFrame(panel)
         end
@@ -175,11 +174,20 @@ local function MakeButton(parent, text, w, h)
 end
 
 local function MakeEditBox(parent, w, h, maxLetters)
-    local eb = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    local eb = CreateFrame("EditBox", nil, parent, CGOptions._isSlick and "BackdropTemplate" or "InputBoxTemplate")
     eb:SetSize(w or 80, h or 22)
     eb:SetAutoFocus(false)
     eb:SetMaxLetters(maxLetters or 10)
     eb:SetJustifyH("CENTER")
+    if CGOptions._isSlick then
+        eb:SetTextInsets(6, 6, 0, 0)
+        CGTheme:StyleRounded(eb, 4)
+        CGTheme:RegisterSide(eb)
+        CGTheme:RegisterBorder(eb)
+        CGTheme:RegisterFont(eb)
+        eb:HookScript("OnEditFocusGained", function(self) CGTheme:RegisterBorder(self, true) end)
+        eb:HookScript("OnEditFocusLost", function(self) CGTheme:RegisterBorder(self) end)
+    end
     eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
     eb:SetScript("OnEditFocusLost",   function(self) self:HighlightText(0,0) end)
     eb:SetScript("OnEscapePressed",   function(self) self:ClearFocus() end)
@@ -279,7 +287,7 @@ local function MakeDropdown(parent, name, choices, width, getValue, setValue)
         dd:SetSize(width or 150, 22)
         dd:SetBackdrop(OPTION_BACKDROP)
         dd:SetBackdropColor(CGTheme._buttonColor.r, CGTheme._buttonColor.g, CGTheme._buttonColor.b)
-        dd:SetBackdropBorderColor(0, 0, 0)
+        CGTheme:RegisterBorder(dd)
         if CGTheme and CGTheme.RegisterBtn then CGTheme:RegisterBtn(dd) end
 
         local valueText = dd:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -299,7 +307,7 @@ local function MakeDropdown(parent, name, choices, width, getValue, setValue)
         popup:SetFrameLevel(50)
         popup:SetBackdrop(OPTION_BACKDROP)
         popup:SetBackdropColor(CGTheme._frameColor.r, CGTheme._frameColor.g, CGTheme._frameColor.b)
-        popup:SetBackdropBorderColor(0.18, 0.18, 0.18, 1)
+        CGTheme:RegisterBorder(popup)
         if CGTheme and CGTheme.RegisterFrame then CGTheme:RegisterFrame(popup) end
         popup:Hide()
         popup.buttons = {}
@@ -378,7 +386,7 @@ local function MakeDropdown(parent, name, choices, width, getValue, setValue)
         end
 
         dd:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(1, 0.82, 0) end)
-        dd:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(0, 0, 0) end)
+        dd:SetScript("OnLeave", function(self) CGTheme:RegisterBorder(self) end)
         dd:SetScript("OnClick", function(self)
             if popup:IsShown() then
                 popup:Hide()
@@ -526,34 +534,32 @@ function CGOptions:Build(isSlick)
     end)
     win:Hide()
 
-    local titleText = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    titleText:SetPoint("TOP", win, "TOP", 0, -5)
-    titleText:SetText(L["Options_Options"])
-    titleText:SetTextColor(1, 0.82, 0)
     if isSlick then
-        StyleSlickFont(titleText)
-        titleText:SetTextColor(1, 0.82, 0)
+        CGTheme:CreateHeader(win, L["Options_Options"], 28)
         local closeBtn = MakeButton(win, "X", 22, 20)
-        closeBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -4, -4)
+        closeBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -8, -5)
         closeBtn:SetScript("OnClick", function() win:Hide() end)
         win.CloseButton = closeBtn
-    elseif win.CloseButton then
-        win.CloseButton:SetScript("OnClick", function() win:Hide() end)
+    else
+        local titleText = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        titleText:SetPoint("TOP", win, "TOP", 0, -5)
+        titleText:SetText(L["Options_Options"])
+        titleText:SetTextColor(1, 0.82, 0)
+        if win.CloseButton then win.CloseButton:SetScript("OnClick", function() win:Hide() end) end
+        local headerGlow = win:CreateTexture(nil, "ARTWORK")
+        headerGlow:SetPoint("TOPLEFT", win, "TOPLEFT", 9, -24)
+        headerGlow:SetPoint("TOPRIGHT", win, "TOPRIGHT", -9, -24)
+        headerGlow:SetHeight(2)
+        headerGlow:SetColorTexture(1, 0.82, 0, 0.78)
     end
-
-    local headerGlow = win:CreateTexture(nil, "ARTWORK")
-    headerGlow:SetPoint("TOPLEFT", win, "TOPLEFT", 9, -24)
-    headerGlow:SetPoint("TOPRIGHT", win, "TOPRIGHT", -9, -24)
-    headerGlow:SetHeight(2)
-    headerGlow:SetColorTexture(1, 0.82, 0, isSlick and 0.62 or 0.78)
 
     local tabBtns   = {}
     local tabPanels = {}
 
     local tabBar = CreateFrame("Frame", nil, win)
     tabBar:SetHeight(26)
-    tabBar:SetPoint("TOPLEFT",  win, "TOPLEFT",  10, -28)
-    tabBar:SetPoint("TOPRIGHT", win, "TOPRIGHT", -10, -28)
+    tabBar:SetPoint("TOPLEFT",  win, "TOPLEFT",  10, isSlick and -34 or -28)
+    tabBar:SetPoint("TOPRIGHT", win, "TOPRIGHT", -10, isSlick and -34 or -28)
 
     for i, name in ipairs(TABS) do
         local tb = CreateFrame("Button", nil, tabBar, isSlick and "BackdropTemplate" or "UIPanelButtonTemplate")
@@ -570,7 +576,7 @@ function CGOptions:Build(isSlick)
         tabBtns[i] = tb
 
         local panel = CreateFrame("Frame", nil, win, "BackdropTemplate")
-        panel:SetPoint("TOPLEFT",     win, "TOPLEFT",  10, -62)
+        panel:SetPoint("TOPLEFT",     win, "TOPLEFT",  10, isSlick and -66 or -62)
         panel:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -10, 10)
         StylePanel(panel, isSlick)
         panel:Hide()
@@ -588,11 +594,7 @@ function CGOptions:Build(isSlick)
                 b:SetText(TABS[i])
             end
             if isSlick and b.SetBackdropBorderColor then
-                if i == idx then
-                    b:SetBackdropBorderColor(1, 0.82, 0)
-                else
-                    b:SetBackdropBorderColor(0, 0, 0)
-                end
+                CGTheme:RegisterBorder(b, i == idx)
             elseif not isSlick then
                 if i == idx then
                     b:LockHighlight()
@@ -609,30 +611,35 @@ function CGOptions:Build(isSlick)
     end
 
     local gamePanel = tabPanels[1]
-    local ROW_H  = 32
-    local LBL_X  = isSlick and 54 or 10
-    local VAL_X  = isSlick and 182 or 195
-    local START_Y = -10
+    local ROW_H  = isSlick and 28 or 32
+    local LBL_X  = isSlick and 14 or 10
+    local VAL_X  = isSlick and 220 or 195
+    local START_Y = isSlick and -15 or -10
+    local controlWidth = isSlick and 124 or 85
 
     local function RowLabel(panel, y, txt)
         local fs = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         fs:SetPoint("TOPLEFT", panel, "TOPLEFT", LBL_X, y)
         fs:SetText(txt)
-        if isSlick then StyleSlickFont(fs) end
+        if isSlick then
+            fs:SetWidth(VAL_X - LBL_X - 12)
+            fs:SetJustifyH("LEFT")
+            StyleSlickFont(fs)
+        end
         return fs
     end
 
     local function Divider(panel, y)
         local t = panel:CreateTexture(nil, "ARTWORK")
         t:SetHeight(1)
-        t:SetPoint("TOPLEFT",  panel, "TOPLEFT",  0, y)
-        t:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, y)
-        t:SetColorTexture(0.4, 0.4, 0.4, 0.5)
+        t:SetPoint("TOPLEFT",  panel, "TOPLEFT",  isSlick and 14 or 0, y)
+        t:SetPoint("TOPRIGHT", panel, "TOPRIGHT", isSlick and -14 or 0, y)
+        if isSlick then CGTheme:RegisterDivider(t) else t:SetColorTexture(0.4, 0.4, 0.4, 0.5) end
         return t
     end
 
     RowLabel(gamePanel, START_Y, L["Options_GuildCut"])
-    local guildCutBtn = MakeToggleBtn(gamePanel, 85, 22)
+    local guildCutBtn = MakeToggleBtn(gamePanel, controlWidth, 22)
     guildCutBtn:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", VAL_X, START_Y + 4)
     guildCutBtn:SetScript("OnClick", function(self)
         local a = GetAddon()
@@ -644,7 +651,7 @@ function CGOptions:Build(isSlick)
     AttachTooltip(guildCutBtn, L["Options_GuildCut3"], L["Options_DeductsTheHouseCutPercentageFromThe"])
 
     RowLabel(gamePanel, START_Y - ROW_H, L["Options_HouseCut"])
-    local houseCutEB = MakeEditBox(gamePanel, 85, 22, 3)
+    local houseCutEB = MakeEditBox(gamePanel, controlWidth, 22, 3)
     houseCutEB:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", VAL_X, START_Y - ROW_H + 4)
     houseCutEB:SetScript("OnEditFocusLost", function(self)
         self:HighlightText(0,0)
@@ -653,7 +660,7 @@ function CGOptions:Build(isSlick)
     end)
 
     RowLabel(gamePanel, START_Y - ROW_H*2, L["Options_RealmFilter"])
-    local realmBtn = MakeToggleBtn(gamePanel, 85, 22)
+    local realmBtn = MakeToggleBtn(gamePanel, controlWidth, 22)
     realmBtn:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", VAL_X, START_Y - ROW_H*2 + 4)
     realmBtn:SetScript("OnClick", function(self)
         local a = GetAddon()
@@ -664,7 +671,7 @@ function CGOptions:Build(isSlick)
     AttachTooltip(realmBtn, L["Options_RealmFilter2"], L["Options_PreventsPlayersReportedAsBeingOnAn"])
 
     RowLabel(gamePanel, START_Y - ROW_H*3, L["Options_PauseBossPvP"])
-    local combatChatBtn = MakeToggleBtn(gamePanel, 85, 22)
+    local combatChatBtn = MakeToggleBtn(gamePanel, controlWidth, 22)
     combatChatBtn:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", VAL_X, START_Y - ROW_H*3 + 4)
     combatChatBtn:SetScript("OnClick", function(self)
         local a = GetAddon()
@@ -684,7 +691,7 @@ function CGOptions:Build(isSlick)
     AttachTooltip(combatChatBtn, L["Options_PauseBossPvP2"], L["Options_TemporarilyPausesPlayerChatInputDuringBoss"])
 
     RowLabel(gamePanel, START_Y - ROW_H*4, L["Options_DoubleNothing"])
-    local doubleOrNothingBtn = MakeToggleBtn(gamePanel, 85, 22)
+    local doubleOrNothingBtn = MakeToggleBtn(gamePanel, controlWidth, 22)
     doubleOrNothingBtn:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", VAL_X, START_Y - ROW_H*4 + 4)
     doubleOrNothingBtn:SetScript("OnClick", function(self)
         local a = GetAddon()
@@ -696,7 +703,7 @@ function CGOptions:Build(isSlick)
     AttachTooltip(doubleOrNothingBtn, L["Options_DoubleOrNothing2"], L["Options_ForNewSingleDebtGamesOffersThe"])
 
     RowLabel(gamePanel, START_Y - ROW_H*5, L["Options_JoinWord"])
-    local joinEB = MakeEditBox(gamePanel, 85, 22, 10)
+    local joinEB = MakeEditBox(gamePanel, controlWidth, 22, 10)
     joinEB:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", VAL_X, START_Y - ROW_H*5 + 4)
     joinEB:SetText("1")
     joinEB:SetScript("OnEditFocusLost", function(self)
@@ -712,7 +719,7 @@ function CGOptions:Build(isSlick)
     AttachTooltip(joinEB, L["Options_JoinWord2"], L["Options_TheExactChatMessagePlayersTypeDuring"])
 
     RowLabel(gamePanel, START_Y - ROW_H*6, L["Options_LeaveWord"])
-    local leaveEB = MakeEditBox(gamePanel, 85, 22, 10)
+    local leaveEB = MakeEditBox(gamePanel, controlWidth, 22, 10)
     leaveEB:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", VAL_X, START_Y - ROW_H*6 + 4)
     leaveEB:SetText("-1")
     leaveEB:SetScript("OnEditFocusLost", function(self)
@@ -728,8 +735,8 @@ function CGOptions:Build(isSlick)
     AttachTooltip(leaveEB, L["Options_LeaveWord2"], L["Options_TheExactChatMessageJoinedPlayersType"])
 
     RowLabel(gamePanel, START_Y - ROW_H*7, L["Options_HistoryProfile"])
-    local profileBtn = MakeButton(gamePanel, "General", 115, 22)
-    profileBtn:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", VAL_X - 20, START_Y - ROW_H*7 + 4)
+    local profileBtn = MakeButton(gamePanel, "General", isSlick and controlWidth or 115, 22)
+    profileBtn:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", isSlick and VAL_X or VAL_X - 20, START_Y - ROW_H*7 + 4)
     profileBtn:SetScript("OnClick", function() GetAddon():ShowStatProfilesFrame() end)
     profileBtn:HookScript("OnEnter", function(self)
         local a = GetAddon()
@@ -745,9 +752,15 @@ function CGOptions:Build(isSlick)
 
     Divider(gamePanel, START_Y - ROW_H*8 - 4)
 
-    local statY = START_Y - ROW_H*8 - 12
-    local BW, BH = 138, 26
-    local statsX = isSlick and 21 or 0
+    local statY = START_Y - ROW_H*8 - (isSlick and 32 or 12)
+    local BW, BH = isSlick and 163 or 138, 26
+    local statsX = isSlick and 14 or 0
+    if isSlick then
+        local statsLabel = gamePanel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        statsLabel:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", statsX, statY + 20)
+        statsLabel:SetText(L["Options_Statistics"])
+        CGTheme:RegisterFont(statsLabel, 2)
+    end
 
     local fullStatsBtn = MakeButton(gamePanel, L["Options_FullStats"], BW, BH)
     fullStatsBtn:SetPoint("TOPLEFT", gamePanel, "TOPLEFT", statsX, statY)
@@ -812,58 +825,19 @@ function CGOptions:Build(isSlick)
     themeSub:SetText(L["Options_ThemeSwitchesInstantlyNoReloadNeeded"])
     if isSlick then StyleSlickFont(themeSub) end
 
-    local selectedTheme = "Slick"
-    local prevW, prevH  = 118, 90
-
-    local classicBox = CreateFrame("Button", nil, themePanel, "BackdropTemplate")
-    classicBox:SetSize(prevW, prevH)
-    classicBox:SetPoint("TOPLEFT", themePanel, "TOPLEFT", 8, -52)
-    classicBox:SetBackdrop({bgFile="Interface\\ChatFrame\\ChatFrameBackground",edgeFile="Interface\\ChatFrame\\ChatFrameBackground",edgeSize=2})
-    local ct = classicBox:CreateTexture(nil,"ARTWORK") ct:SetAllPoints()
-    ct:SetTexture("Interface\\AddOns\\CrossGambling\\media\\ClassicTheme.tga")
-    local classicLbl = themePanel:CreateFontString(nil,"OVERLAY","GameFontNormal")
-    classicLbl:SetPoint("TOP", classicBox, "BOTTOM", 0, -5)
-    classicLbl:SetText(L["Mode_Classic"])
-    if isSlick then StyleSlickFont(classicLbl) end
-
-    local slickBox = CreateFrame("Button", nil, themePanel, "BackdropTemplate")
-    slickBox:SetSize(prevW, prevH)
-    slickBox:SetPoint("TOPRIGHT", themePanel, "TOPRIGHT", -8, -52)
-    slickBox:SetBackdrop({bgFile="Interface\\ChatFrame\\ChatFrameBackground",edgeFile="Interface\\ChatFrame\\ChatFrameBackground",edgeSize=2})
-    local st = slickBox:CreateTexture(nil,"ARTWORK") st:SetAllPoints()
-    st:SetTexture("Interface\\AddOns\\CrossGambling\\media\\NewTheme.tga")
-    local slickLbl = themePanel:CreateFontString(nil,"OVERLAY","GameFontNormal")
-    slickLbl:SetPoint("TOP", slickBox, "BOTTOM", 0, -5)
-    slickLbl:SetText(L["Theme_Slick"])
-    if isSlick then StyleSlickFont(slickLbl) end
-
-    local function UpdateThemeSel()
-        if selectedTheme == "Classic" then
-            classicBox:SetBackdropBorderColor(1,0.82,0) slickBox:SetBackdropBorderColor(0.2,0.2,0.2)
-        else
-            slickBox:SetBackdropBorderColor(1,0.82,0)  classicBox:SetBackdropBorderColor(0.2,0.2,0.2)
-        end
-    end
-
-    classicBox:SetScript("OnClick", function() selectedTheme="Classic" UpdateThemeSel() end)
-    slickBox:SetScript("OnClick",   function() selectedTheme="Slick"   UpdateThemeSel() end)
-
+    local selector = GetAddon():CreateThemeChoices(themePanel, isSlick and 166 or 146, 208, isSlick and 150 or 132, -58, 10)
     local confirmBtn = MakeButton(themePanel, L["Options_ApplyTheme"], 280, 28)
-    confirmBtn:SetPoint("BOTTOM", themePanel, "BOTTOM", 0, 10)
+    confirmBtn:SetPoint("BOTTOM", themePanel, "BOTTOM", 0, 14)
     confirmBtn:SetScript("OnClick", function()
         local current = GetAddon().db.global.theme or "Slick"
-        if selectedTheme == current then
+        if selector.selectedTheme == current then
             DEFAULT_CHAT_FRAME:AddMessage(L["Options_AlreadyUsing"] .. (current == "Slick" and L["Theme_Slick"] or L["Mode_Classic"]) .. L["Theme_MessageSuffix"])
             return
         end
-        CGTheme:Switch(selectedTheme)
+        CGTheme:Switch(selector.selectedTheme)
     end)
 
-    themePanel:SetScript("OnShow", function()
-        local a = GetAddon()
-        if a and a.db then selectedTheme = a.db.global.theme or "Slick" end
-        UpdateThemeSel()
-    end)
+    themePanel:SetScript("OnShow", function() selector:SelectTheme(GetAddon().db.global.theme) end)
 
     local histPanel = isSlick and tabPanels[5] or tabPanels[3]
 
@@ -881,7 +855,7 @@ function CGOptions:Build(isSlick)
             local mainFrame = CGOptions._isSlick and _G.CrossGamblingSlick or _G.CrossGamblingClassic
             if mainFrame then
                 af:ClearAllPoints()
-                af:SetPoint("TOP", mainFrame, "BOTTOM", 0, -12)
+                af:SetPoint("TOP", mainFrame, "BOTTOM", 0, CGOptions._isSlick and -30 or -12)
             end
             af:Show() af:UpdateLayout()
             if a and type(a.UpdateAuditLogText) == "function" then
@@ -997,6 +971,16 @@ function CGOptions:Build(isSlick)
                 label = L["Options_SideColor"],
                 get   = function() return CGTheme._sideColor.r,   CGTheme._sideColor.g,   CGTheme._sideColor.b   end,
                 set   = function(r,g,b) CGTheme._sideColor.r,CGTheme._sideColor.g,CGTheme._sideColor.b=r,g,b; CGTheme:ApplyColors(); CGTheme:SaveColors() end,
+            },
+            {
+                label = L["Options_BorderColor"],
+                get   = function() return CGTheme._borderColor.r, CGTheme._borderColor.g, CGTheme._borderColor.b end,
+                set   = function(r,g,b) CGTheme._borderColor.r,CGTheme._borderColor.g,CGTheme._borderColor.b=r,g,b; CGTheme:ApplyColors(); CGTheme:SaveColors() end,
+            },
+            {
+                label = L["Options_FrameBorderColor"],
+                get   = function() return CGTheme._frameBorderColor.r, CGTheme._frameBorderColor.g, CGTheme._frameBorderColor.b end,
+                set   = function(r,g,b) CGTheme._frameBorderColor.r,CGTheme._frameBorderColor.g,CGTheme._frameBorderColor.b=r,g,b; CGTheme:ApplyColors(); CGTheme:SaveColors() end,
             },
             {
                 label = L["Options_FontColor"],
@@ -1159,16 +1143,6 @@ function CGOptions:Build(isSlick)
             self:SetBackdropBorderColor(0.78, 0.61, 0.12)
         end)
         resetColBtn:SetScript("OnClick", function()
-            local a = GetAddon()
-            if a and a.db then
-                a.db.global.colors = {
-                    frameColor  = {r=0.27, g=0.27, b=0.27},
-                    buttonColor = {r=0.30, g=0.30, b=0.30},
-                    sideColor   = {r=0.20, g=0.20, b=0.20},
-                    fontColor   = {r=1,    g=0.82, b=0   },
-                    chatFontColor = {r=1,  g=0.82, b=0   },
-                }
-            end
             CGTheme:ChangeColor("resetColors")
             for _, sw in ipairs(swatches) do sw:Refresh() end
             DEFAULT_CHAT_FRAME:AddMessage(L["Options_ColorsResetToDefaults"])

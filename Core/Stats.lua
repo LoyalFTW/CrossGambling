@@ -62,8 +62,8 @@ end
 
 local STATS_EXPORT_VERSION = "CrossGamblingStatsExport;6"
 local TRANSFER_BACKDROP = {
-    bgFile = "Interface\\AddOns\\CrossGambling\\media\\CG.tga",
-    edgeFile = "Interface\\AddOns\\CrossGambling\\media\\CG.tga",
+    bgFile = "Interface\\Buttons\\WHITE8X8",
+    edgeFile = "Interface\\Buttons\\WHITE8X8",
     tile = false,
     tileSize = 0,
     edgeSize = 1,

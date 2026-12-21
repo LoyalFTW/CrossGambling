@@ -10,8 +10,8 @@ local filterLabels = {
 
 local ledgerFrames, ledgerButtons, ledgerFonts, ledgerInputs, ledgerPanels = {}, {}, {}, {}, {}
 local LEDGER_BACKDROP = {
-    bgFile = "Interface\\AddOns\\CrossGambling\\media\\CG.tga",
-    edgeFile = "Interface\\AddOns\\CrossGambling\\media\\CG.tga",
+    bgFile = "Interface\\Buttons\\WHITE8X8",
+    edgeFile = "Interface\\Buttons\\WHITE8X8",
     edgeSize = 1,
     insets = { left = 1, right = 1, top = 1, bottom = 1 },
 }

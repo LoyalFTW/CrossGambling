@@ -4,7 +4,7 @@ local CrossGambling = ns.CG
 local F = _G.Foundry_1_0
 
 local commandOrder = {
-    "show", "hide", "minimap", "allstats", "stats", "joinstats", "unjoinstats", "listalts",
+    "show", "hide", "theme", "minimap", "allstats", "stats", "joinstats", "unjoinstats", "listalts",
     "updatestat", "deletestat", "resetstats", "exportstats", "importstats", "ban", "unban",
     "listbans", "audit", "ledger", "profiles", "profile", "testing", "testbots", "stoptest",
 }
@@ -33,6 +33,8 @@ function CrossGambling:InitCommands()
         handler = function() CrossGambling:ToggleGUI(nil, true) end })
     commands:Register({ name = "hide", help = L["Commands_HideGame"],
         handler = function() CrossGambling:ToggleGUI(nil, false) end })
+    commands:Register({ name = "theme", help = L["Commands_OpenThemePicker"],
+        handler = function() CrossGambling:ShowThemePicker() end })
     commands:Register({ name = "minimap", help = L["Commands_ShowHideMinimapIcon"],
         handler = function() CrossGambling:ToggleMinimap() end })
     commands:Register({ name = "allstats", help = L["Commands_ShowsAllStatsOutOfOrderIn"],

@@ -11,6 +11,8 @@ F:RequireModule("Commands", 1)
 F:RequireModule("Events", 1)
 F:RequireModule("Lifecycle", 1)
 F:RequireModule("DB", 1)
+F:RequireModule("Window", 1)
+F:RequireModule("List", 1)
 
 local CrossGambling = { name = ADDON_NAME }
 ns.CG = CrossGambling

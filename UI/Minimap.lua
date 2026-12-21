@@ -6,7 +6,7 @@ local LDB = LibStub("LibDataBroker-1.1")
 local LDBIcon = LibStub("LibDBIcon-1.0")
 
 local LDB_NAME = "CrossGambling"
-local MINIMAP_ICON = "Interface\\AddOns\\CrossGambling\\Media\\Icon"
+local MINIMAP_ICON = "Interface\\AddOns\\CrossGambling\\Media\\MinimapIcon"
 
 local uiThemes = { "Classic", "Slick" }
 
@@ -65,6 +65,10 @@ function CrossGambling:InitMinimap()
 
     if not LDBIcon.IsRegistered or not LDBIcon:IsRegistered(LDB_NAME) then
         LDBIcon:Register(LDB_NAME, minimapObject, self.db.global.minimap)
+    end
+    if LDBIcon.SetButtonIcon then
+        local modern = LDBIcon.IsButtonCompartmentAvailable and LDBIcon:IsButtonCompartmentAvailable()
+        LDBIcon:SetButtonIcon(LDB_NAME, MINIMAP_ICON, modern and 22 or 20, "CENTER", 0, modern and 0 or 1)
     end
     if LDBIcon.IsButtonCompartmentAvailable and LDBIcon:IsButtonCompartmentAvailable() then
         LDBIcon:AddButtonToCompartment(LDB_NAME, MINIMAP_ICON)
