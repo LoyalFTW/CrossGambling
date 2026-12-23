@@ -29,8 +29,13 @@
 ## Category-zhCN: 赌博
 ## Category-zhTW: 賭博
 
-Libs.xml
+Libs/Foundry-1.0/Foundry-1.0.xml
+Libs/LibStub/LibStub.lua
+Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua
 Libs/AceLocale-3.0/AceLocale-3.0.lua
+Libs/LibDataBroker-1.1/LibDataBroker-1.1.lua
+Libs/LibDBIcon-1.0/lib.xml
+Libs/ChatThrottleLib/ChatThrottleLib.xml
 Locales/Localization.xml
 Core/Foundation.lua
 Core/Runtime.lua
