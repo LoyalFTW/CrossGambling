@@ -36,7 +36,7 @@ end
 
 local function PopulateTooltip(tooltip)
     local getAddOnMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-    local version = getAddOnMetadata and getAddOnMetadata(LDB_NAME, L["Minimap_Version"]) or nil
+    local version = getAddOnMetadata and getAddOnMetadata(LDB_NAME, "Version") or nil
     version = version or L["Minimap_Dev"]
     if version:find("project-version", 1, true) then
         version = L["Minimap_Dev"]
